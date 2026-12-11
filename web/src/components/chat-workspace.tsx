@@ -5,7 +5,8 @@ import { PageHeading } from "@/components/app-shell";
 import AccountSelect from "@/components/account-select";
 import ChatSelect from "@/components/chat-select";
 import AutomationDialog from "@/components/automation-dialog";
-import ParseLinkButton from "@/components/parse-link";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import Files from "@/components/files";
 import { useTelegramAccount } from "@/hooks/use-telegram-account";
 import { useLocale } from "@/hooks/use-locale";
@@ -21,15 +22,15 @@ export function ChatWorkspace() {
   const link = params.get("link") ?? undefined;
   return (
     <div>
-      <PageHeading
-        title={t("Chat files")}
-        description={t("Select an account and chat, or paste a Telegram link.")}
-      />
+      <PageHeading title={t("Chat files")}>
+        <Button variant="outline" asChild className="shadow-none">
+          <Link href="/">{t("Download from a link")}</Link>
+        </Button>
+      </PageHeading>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <AccountSelect {...accounts} />
         <ChatSelect disabled={!accountId} />
         {chatId && !thread && <AutomationDialog />}
-        {accountId && <ParseLinkButton accountId={accountId} />}
       </div>
       {accountId && (chatId || link) ? (
         <Files
@@ -39,7 +40,7 @@ export function ChatWorkspace() {
           link={link}
         />
       ) : (
-        <p className="flex min-h-64 items-center justify-center rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+        <p className="border-y py-8 text-center text-sm text-muted-foreground">
           {t("Select a chat to view files")}
         </p>
       )}

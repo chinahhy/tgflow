@@ -103,7 +103,9 @@ public class FileRepositoryImpl extends AbstractSqlRepository implements FileRep
         Map<String, Object> params = new HashMap<>();
         params.put("limit", Math.max(1, Math.min(limit, 100)));
         if (Convert.toBool(filter.get("taskOnly"), false)) {
-            whereClause += " AND download_status IN ('downloading','paused','completed','error')";
+            whereClause += Convert.toBool(filter.get("unfinishedOnly"), false)
+                    ? " AND download_status IN ('downloading','paused','error')"
+                    : " AND download_status IN ('downloading','paused','completed','error')";
         }
         if (chatId != 0) {
             whereClause += " AND chat_id = #{chatId}";

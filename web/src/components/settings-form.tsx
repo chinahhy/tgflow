@@ -3,15 +3,10 @@ import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
 import {
-  Bell,
-  Copy,
   DownloadCloud,
   EyeOff,
-  FolderOpen,
   Gauge,
-  LogOut,
   Moon,
-  Shield,
   Tags,
   type LucideIcon,
 } from "lucide-react";
@@ -24,10 +19,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import React, { type FormEvent, useState } from "react";
+import React, { type FormEvent } from "react";
 import { useSettings } from "@/hooks/use-settings";
-import { useTelegramAccount } from "@/hooks/use-telegram-account";
-import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import TimeRangeSelector from "@/components/ui/time-range-selector";
 import { Switch } from "@/components/ui/switch";
@@ -36,9 +29,6 @@ import { Slider } from "@/components/ui/slider";
 import { TagsInput } from "@/components/ui/tags-input";
 import { split } from "lodash";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
-import { useAdminSession } from "@/hooks/use-admin-session";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 
 interface SettingsSectionProps {
   icon: LucideIcon;
@@ -55,26 +45,21 @@ function SettingsSection({
 }: SettingsSectionProps) {
   useLocale();
   return (
-    <Card>
-      <CardHeader className="p-4 pb-3">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
-            <Icon className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <CardTitle className="text-base">{title}</CardTitle>
-            {description && (
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                {description}
-              </p>
-            )}
-          </div>
+    <section className="space-y-2 border-b pb-4">
+      <div className="flex items-start gap-2">
+        <Icon
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold">{title}</h2>
+          {description && (
+            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          )}
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4 p-4 pt-0">
-        {children}
-      </CardContent>
-    </Card>
+      </div>
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
   );
 }
 
@@ -94,7 +79,7 @@ function SettingRow({
   useLocale();
   return (
     <div
-      className="flex flex-col gap-3 rounded-md border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 px-0 py-2 sm:flex-row sm:items-center sm:justify-between"
       onClick={onClick}
     >
       <div className="min-w-0">
@@ -117,10 +102,6 @@ export default function SettingsForm({
 }: { inline?: boolean } = {}) {
   useLocale();
   const { settings, setSetting, updateSettings } = useSettings();
-  const { account } = useTelegramAccount();
-  const { session, logout } = useAdminSession();
-  const [, copyToClipboard] = useCopyToClipboard();
-  const [loggingOut, setLoggingOut] = useState(false);
 
   const avgSpeedIntervalOptions = [
     { value: "60", label: t("1 minute") },
@@ -153,15 +134,6 @@ export default function SettingsForm({
     void setSetting(key, String(!(settings?.[key] === "true")));
   };
 
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    try {
-      await logout();
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
   return (
     <form
       onSubmit={handleSave}
@@ -170,41 +142,6 @@ export default function SettingsForm({
       }
     >
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto pr-1">
-        <div className="flex items-start gap-3 rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
-          <Bell className="mt-0.5 size-4 shrink-0" />
-          <p>{t("These settings are shared across every Telegram account.")}</p>
-        </div>
-
-        <SettingsSection
-          icon={FolderOpen}
-          title={t("Storage")}
-          description={t("Current account storage location")}
-        >
-          <div className="flex flex-col gap-2 rounded-md border bg-card p-4 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <Label>{t("Your root path")}</Label>
-              <Badge variant="secondary">{t("Read only")}</Badge>
-            </div>
-            <div className="flex items-center gap-2">
-              <p className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 font-mono text-xs text-muted-foreground">
-                {account?.rootPath || "No account selected"}
-              </p>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("Copy root path")}
-                disabled={!account?.rootPath}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void copyToClipboard(account?.rootPath ?? "");
-                }}
-              >
-                <Copy />
-              </Button>
-            </div>
-          </div>
-        </SettingsSection>
-
         <SettingsSection
           icon={Moon}
           title={t("TDLib sleep")}
@@ -212,7 +149,7 @@ export default function SettingsForm({
             "Close idle Telegram clients to stop background disk activity",
           )}
         >
-          <div className="grid gap-4 rounded-md border bg-card p-4 shadow-sm md:grid-cols-[1fr_220px] md:items-center">
+          <div className="grid gap-4 px-0 py-2 md:grid-cols-[1fr_220px] md:items-center">
             <div>
               <Label htmlFor="tdlib-idle-timeout">{t("Sleep after")}</Label>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -355,7 +292,7 @@ export default function SettingsForm({
             />
           </SettingRow>
 
-          <div className="rounded-md border bg-card p-4 shadow-sm">
+          <div className="px-0 py-2">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <Label htmlFor="limit">{t("Limit per account")}</Label>
@@ -379,7 +316,7 @@ export default function SettingsForm({
             />
           </div>
 
-          <div className="grid gap-4 rounded-md border bg-card p-4 shadow-sm md:grid-cols-[1fr_220px] md:items-center">
+          <div className="grid gap-4 px-0 py-2 md:grid-cols-[1fr_220px] md:items-center">
             <div>
               <Label htmlFor="avg-speed-interval">
                 {t("Average speed interval")}
@@ -407,7 +344,7 @@ export default function SettingsForm({
             </Select>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-md border bg-card p-4 shadow-sm">
+          <div className="flex flex-col gap-3 px-0 py-2">
             <Label htmlFor="time-limited">{t("Time Limited")}</Label>
             <TimeRangeSelector
               startRequired={true}
@@ -443,7 +380,7 @@ export default function SettingsForm({
           title={t("Tags")}
           description={t("Reusable labels available when organizing files")}
         >
-          <div className="rounded-md border bg-card p-4 shadow-sm">
+          <div className="px-0 py-2">
             <TagsInput
               maxTags={20}
               value={
@@ -453,32 +390,6 @@ export default function SettingsForm({
               }
               onChange={(tags) => void setSetting("tags", tags.join(","))}
             />
-          </div>
-        </SettingsSection>
-
-        <SettingsSection
-          icon={Shield}
-          title={t("Administrator Session")}
-          description={t(
-            "End the current administrator session on this device",
-          )}
-        >
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-card p-4 shadow-sm">
-            <div className="flex min-w-0 flex-col gap-1">
-              <Label>{t("Signed in account")}</Label>
-              <p className="truncate text-xs text-muted-foreground">
-                {t("Signed in as")} {session?.username ?? "administrator"}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={loggingOut}
-              onClick={() => void handleLogout()}
-            >
-              <LogOut data-icon="inline-start" />
-              {loggingOut ? t("Logging out…") : t("Log out")}
-            </Button>
           </div>
         </SettingsSection>
       </div>

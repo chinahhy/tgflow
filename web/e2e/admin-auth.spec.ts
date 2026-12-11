@@ -104,13 +104,17 @@ test("keeps private UI unmounted until login and sends CSRF on logout", async ({
   await expect(
     page.getByText("Administrator sign in", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Overview" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Download", exact: true }),
+  ).toHaveCount(0);
 
   await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill("correct-horse-battery-staple");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Download", exact: true }),
+  ).toBeVisible();
   const logoutButton = page.getByRole("button", {
     name: "Log out",
     exact: true,
@@ -148,5 +152,7 @@ test("creates the first administrator with only a username and password", async 
     password: "correct-horse-battery-staple",
   });
 
-  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Download", exact: true }),
+  ).toBeVisible();
 });

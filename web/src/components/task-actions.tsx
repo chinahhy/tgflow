@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pause, Play, Download, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { POST } from "@/lib/api";
 import { t, translateError } from "@/lib/i18n";
@@ -63,29 +63,16 @@ export function TaskActions({
   return (
     <Button
       type="button"
-      size={active ? "icon" : "sm"}
-      variant="outline"
+      size="sm"
+      variant="secondary"
+      className="min-w-[64px] rounded-lg border border-primary/10 bg-primary/[0.035] px-3 text-sm text-primary shadow-none hover:bg-primary/10"
       disabled={pending || !file.uniqueId}
       aria-label={label}
       title={label}
       onClick={() => void run()}
     >
-      {pending ? (
-        <LoaderCircle className="animate-spin" />
-      ) : active ? (
-        paused ? (
-          <Play />
-        ) : (
-          <Pause />
-        )
-      ) : file.downloadStatus === "error" ? (
-        label
-      ) : (
-        <>
-          <Download />
-          {label}
-        </>
-      )}
+      {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+      {label}
     </Button>
   );
 }

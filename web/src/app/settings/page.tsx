@@ -1,8 +1,17 @@
 "use client";
 
 import useSWR from "swr";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, Copy, Users } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { PageHeading } from "@/components/app-shell";
 import SettingsForm from "@/components/settings-form";
 import FileStatistics from "@/components/file-statistics";
@@ -10,13 +19,6 @@ import Proxys from "@/components/proxys";
 import About from "@/components/about";
 import DebugTelegramMethod from "@/components/debug-telegram-method";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import AccountSelect from "@/components/account-select";
 import { Button } from "@/components/ui/button";
 import { useTelegramAccount } from "@/hooks/use-telegram-account";
@@ -26,8 +28,8 @@ import { t, translateError } from "@/lib/i18n";
 export default function SettingsPage() {
   useLocale();
   const params = useSearchParams();
-  const router = useRouter();
   const accounts = useTelegramAccount();
+  const [, copyToClipboard] = useCopyToClipboard();
   const proxyAccounts = accounts.getAccounts();
   const proxyAccount =
     proxyAccounts.find((account) => account.id === params.get("id")) ??
@@ -37,81 +39,148 @@ export default function SettingsPage() {
     downloadRoot: string;
     filesRoot: string;
   }>("/storage");
-  const choices = [
+  const primaryChoices = [
     { value: "general", label: "General" },
     { value: "storage", label: "Storage" },
-    { value: "statistics", label: "Statistics" },
     { value: "proxys", label: "Proxys" },
+  ];
+  const moreChoices = [
+    { value: "statistics", label: "Statistics" },
     { value: "api", label: "API" },
     { value: "about", label: "About" },
   ];
-  const tab = choices.some((choice) => choice.value === params.get("tab"))
+  const tab = [...primaryChoices, ...moreChoices].some(
+    (choice) => choice.value === params.get("tab"),
+  )
     ? params.get("tab")!
     : "general";
   const navigate = (change: Record<string, string>) => {
-    const next = new URLSearchParams(params.toString());
-    Object.entries(change).forEach(([key, value]) => next.set(key, value));
-    router.replace(`/settings?${next.toString()}`, { scroll: false });
+    const url = new URL(window.location.href);
+    Object.entries(change).forEach(([key, value]) =>
+      url.searchParams.set(key, value),
+    );
+    window.history.replaceState(null, "", url);
   };
   return (
     <div>
-      <PageHeading
-        title={t("Settings")}
-        description={t(
-          "Manage storage, download behavior and account preferences.",
-        )}
-      />
+      <PageHeading title={t("Settings")}>
+        <Button asChild variant="outline" className="shadow-none">
+          <Link href="/accounts">
+            <Users aria-hidden="true" />
+            {t("Account management")}
+          </Link>
+        </Button>
+      </PageHeading>
       <Tabs value={tab} onValueChange={(value) => navigate({ tab: value })}>
-        <TabsList className="mb-6 h-auto max-w-full flex-wrap justify-start">
-          {choices.map((choice) => (
-            <TabsTrigger key={choice.value} value={choice.value}>
-              {t(choice.label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <TabsList className="h-auto max-w-full flex-wrap justify-start">
+            {primaryChoices.map((choice) => (
+              <TabsTrigger key={choice.value} value={choice.value}>
+                {t(choice.label)}
+              </TabsTrigger>
+            ))}
+            {moreChoices
+              .filter((choice) => choice.value === tab)
+              .map((choice) => (
+                <TabsTrigger key={choice.value} value={choice.value}>
+                  {t(choice.label)}
+                </TabsTrigger>
+              ))}
+          </TabsList>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost">
+                {t("More settings")}
+                <ChevronDown aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuRadioGroup
+                value={tab}
+                onValueChange={(value) => navigate({ tab: value })}
+              >
+                {moreChoices.map((choice) => (
+                  <DropdownMenuRadioItem
+                    key={choice.value}
+                    value={choice.value}
+                  >
+                    {t(choice.label)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
         <TabsContent value="general">
           <SettingsForm inline />
         </TabsContent>
         <TabsContent value="storage">
-          <Card className="max-w-4xl">
-            <CardHeader>
-              <CardTitle>{t("Storage")}</CardTitle>
-              <CardDescription>
-                {t(
-                  "Keep application state on SSD and downloaded media on HDD.",
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              {storage.error ? (
-                <p role="alert">{translateError(storage.error.message)}</p>
-              ) : (
-                <dl className="flex flex-col gap-5">
-                  {[
-                    { key: "appRoot", name: "Application state directory" },
-                    { key: "downloadRoot", name: "Download directory" },
-                    { key: "filesRoot", name: "Completed file directory" },
-                  ].map((item) => (
-                    <div key={item.key}>
-                      <dt className="mb-2 text-sm text-muted-foreground">
-                        {t(item.name)}
+          <section className="max-w-4xl space-y-4">
+            {storage.error ? (
+              <p role="alert">{translateError(storage.error.message)}</p>
+            ) : (
+              <dl className="divide-y border-y">
+                {[
+                  { key: "appRoot", name: "Application state directory" },
+                  { key: "downloadRoot", name: "Download directory" },
+                  { key: "filesRoot", name: "Completed file directory" },
+                ].map((item) => (
+                  <div
+                    key={item.key}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3"
+                  >
+                    <dt className="text-sm text-muted-foreground">
+                      {t(item.name)}
+                    </dt>
+                    <dd className="break-all font-mono text-sm">
+                      {storage.data?.[item.key as keyof typeof storage.data] ??
+                        t("Loading...")}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t(
+                "These are container paths. Configure the SSD and HDD host mounts in Docker Compose. Download staging also uses the download volume.",
+              )}
+            </p>
+            {proxyAccounts.length > 0 && (
+              <div className="space-y-3 pt-3">
+                <AccountSelect
+                  {...accounts}
+                  includeInactive
+                  accountId={proxyAccount?.id}
+                  account={proxyAccount}
+                  ariaLabel={t("Telegram account")}
+                  handleAccountChange={(id) => navigate({ id })}
+                />
+                {proxyAccount?.rootPath && (
+                  <dl className="border-y">
+                    <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <dt className="text-sm text-muted-foreground">
+                        {t("Your root path")}
                       </dt>
-                      <dd className="break-all rounded-md border bg-muted/30 p-3 font-mono text-sm">
-                        {storage.data?.[
-                          item.key as keyof typeof storage.data
-                        ] ?? t("Loading...")}
+                      <dd className="flex items-center gap-2 break-all font-mono text-sm">
+                        {proxyAccount.rootPath}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("Copy root path")}
+                          onClick={() =>
+                            void copyToClipboard(proxyAccount.rootPath)
+                          }
+                        >
+                          <Copy aria-hidden="true" />
+                        </Button>
                       </dd>
                     </div>
-                  ))}
-                </dl>
-              )}
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t(
-                  "These are container paths. Configure the SSD and HDD host mounts in Docker Compose. Download staging also uses the download volume.",
+                  </dl>
                 )}
-              </p>
-            </CardContent>
-          </Card>
+              </div>
+            )}
+          </section>
         </TabsContent>
         <TabsContent value="statistics">
           <div className="mb-6">

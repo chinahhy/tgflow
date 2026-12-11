@@ -19,10 +19,7 @@ export default function AccountsPage() {
   const accounts = getAccounts();
   return (
     <div>
-      <PageHeading
-        title={t("Account management")}
-        description={t("Manage Telegram accounts and their connections.")}
-      >
+      <PageHeading title={t("Account management")}>
         <AccountDialog isAdd>
           <Button>
             <Plus data-icon="inline-start" />

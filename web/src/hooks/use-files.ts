@@ -9,7 +9,7 @@ import {
 import useSWRInfinite from "swr/infinite";
 import { useWebsocket } from "@/hooks/use-websocket";
 import { WebSocketMessageType } from "@/lib/websocket-types";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { readFileFilters, writeFileFilters } from "@/lib/file-filter-url";
 import { useDebounce, useDebouncedCallback } from "use-debounce";
 
@@ -36,6 +36,7 @@ export function useFiles(
   chatId: string,
   messageThreadId?: number,
   link?: string,
+  taskOnly = false,
 ) {
   const noAccountSpecified = accountId === "-1" && chatId === "-1";
   const url = noAccountSpecified
@@ -73,7 +74,6 @@ export function useFiles(
       }
     >
   >({});
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = useMemo(
@@ -89,11 +89,9 @@ export function useFiles(
     value: FileFilter | ((previous: FileFilter) => FileFilter),
   ) => {
     const next = typeof value === "function" ? value(filters) : value;
-    const query = writeFileFilters(
-      new URLSearchParams(searchParams.toString()),
-      next,
-    );
-    router.replace(`${pathname}?${query.toString()}`, { scroll: false });
+    const url = new URL(window.location.href);
+    url.search = writeFileFilters(url.searchParams, next).toString();
+    window.history.replaceState(null, "", url);
   };
   const clearFilters = () => {
     setFilters({
@@ -102,6 +100,7 @@ export function useFiles(
       offline: noAccountSpecified,
     });
   };
+  const unfinishedOnly = taskOnly && !filters.downloadStatus;
   const getKey = (page: number, previousPageData: FileResponse) => {
     const params = new URLSearchParams({
       ...(filters.search && {
@@ -109,7 +108,8 @@ export function useFiles(
       }),
       ...(filters.type && { type: filters.type }),
       ...(filters.extensions && { extensions: filters.extensions }),
-      ...(pathname === "/downloads" && { taskOnly: "true" }),
+      ...(taskOnly && { taskOnly: "true" }),
+      ...(unfinishedOnly && { unfinishedOnly: "true" }),
       ...(filters.downloadStatus && { downloadStatus: filters.downloadStatus }),
       ...(filters.transferStatus && { transferStatus: filters.transferStatus }),
       ...(filters.offline && { offline: "true" }),
@@ -355,6 +355,13 @@ export function useFiles(
         // filter is active, drop rows that no longer match so the filtered view stays consistent
         // (otherwise e.g. a "downloading" filter keeps showing files that just completed).
         if (
+          unfinishedOnly &&
+          (merged.downloadStatus === "completed" ||
+            merged.downloadStatus === "idle")
+        ) {
+          return;
+        }
+        if (
           filters.downloadStatus &&
           merged.downloadStatus !== filters.downloadStatus
         ) {
@@ -379,6 +386,7 @@ export function useFiles(
     latestFilesStatus,
     filters.downloadStatus,
     filters.transferStatus,
+    unfinishedOnly,
   ]);
 
   const hasMore = useMemo(() => {

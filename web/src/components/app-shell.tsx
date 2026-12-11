@@ -4,12 +4,10 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  Home,
   Folder,
   Download,
   FileCheck,
   Workflow,
-  Users,
   Settings,
   ChevronsLeft,
   ChevronsRight,
@@ -33,12 +31,10 @@ import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/hooks/use-admin-session";
 
 const navigation = [
-  { href: "/", label: "Overview", icon: Home },
+  { href: "/", label: "Download", icon: Download },
   { href: "/chats", label: "Chat files", icon: Folder },
-  { href: "/downloads", label: "Download tasks", icon: Download },
   { href: "/files", label: "Downloaded files", icon: FileCheck },
   { href: "/automations", label: "Automations", icon: Workflow },
-  { href: "/accounts", label: "Account management", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -54,7 +50,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { logout } = useAdminSession();
   const [loggingOut, setLoggingOut] = useState(false);
   const activePath =
-    pathname === "/accounts" && search.has("id") ? "/chats" : pathname;
+    pathname === "/downloads"
+      ? "/"
+      : pathname === "/accounts"
+        ? search.has("id")
+          ? "/chats"
+          : "/settings"
+        : pathname;
   const links = (compact: boolean) => (
     <nav aria-label={t("Main navigation")} className="flex flex-col gap-1 px-3">
       {navigation.map(({ href, label, icon: Icon }) => (
@@ -65,8 +67,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-current={activePath === href ? "page" : undefined}
           title={compact ? t(label) : undefined}
           className={cn(
-            "flex h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-base",
+            "flex h-11 shrink-0 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-base",
             activePath === href && "bg-primary/10 font-medium text-primary",
+            href === "/automations" && "mt-4",
             compact && "justify-center px-2",
           )}
         >
@@ -122,27 +125,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           {!compact && <span>{t("Log out")}</span>}
         </Button>
       </div>
-      <p
-        className={cn(
-          "mt-3 px-3 text-xs text-muted-foreground",
-          compact && "px-0 text-center",
-        )}
-      >
-        {compact ? "dev" : "TGFlow · dev"}
-      </p>
     </div>
   );
   return (
     <div className="tgflow-shell flex min-h-dvh bg-background text-foreground">
       <aside
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-[hsl(var(--sidebar))] transition-[width] md:flex",
-          collapsed ? "w-[76px]" : "w-[260px]",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border/70 bg-[hsl(var(--sidebar))] transition-[width] md:flex",
+          collapsed ? "w-[76px]" : "w-[clamp(208px,18.2vw,272px)]",
         )}
       >
         <div
           className={cn(
-            "flex h-20 shrink-0 items-center justify-between gap-2 px-6",
+            "flex h-[90px] shrink-0 items-center justify-between gap-2 px-5 lg:px-7",
             collapsed && "flex-col justify-center gap-1 px-2",
           )}
         >
@@ -163,7 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {controls(collapsed)}
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="flex h-16 items-center px-5 md:hidden">
+        <header className="flex h-16 items-center gap-3 px-4 md:hidden">
           <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
             <DialogTrigger asChild>
               <Button
@@ -191,10 +186,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               {controls(false, true)}
             </DialogContent>
           </Dialog>
+          {brand(false)}
         </header>
         <main
           id="main-content"
-          className="mx-auto max-w-[1680px] px-5 pb-10 md:px-11 md:pt-10"
+          className="mx-auto max-w-[1540px] px-5 pb-10 pt-3 md:px-9 md:pt-[54px] xl:px-11"
         >
           {children}
         </main>
@@ -213,13 +209,13 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 md:mb-7">
       <div className="min-w-0">
-        <h1 className="text-3xl font-bold tracking-tight md:text-[44px] md:leading-[1.25]">
+        <h1 className="text-[32px] font-bold leading-tight tracking-tight md:text-[42px]">
           {title}
         </h1>
         {description && (
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-lg">
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}

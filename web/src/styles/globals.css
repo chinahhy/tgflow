@@ -169,16 +169,22 @@
 
 /* Shared dev application shell: light surfaces, slate typography, blue navigation. */
 .tgflow-shell {
-  --foreground: 222 47% 11%;
-  --muted-foreground: 215 16% 47%;
-  --primary: 221 83% 53%;
+  --background: 225 26% 98.7%;
+  --foreground: 225 44% 11%;
+  --muted: 225 28% 95%;
+  --accent: 223 45% 94%;
+  --muted-foreground: 218 16% 41%;
+  --primary: 222 88% 52%;
   --primary-foreground: 0 0% 100%;
   --border: 214 32% 91%;
   --input: 214 32% 88%;
   --ring: 221 83% 53%;
-  --sidebar: 210 40% 98%;
+  --sidebar: 224 40% 96.6%;
 }
 .dark .tgflow-shell {
+  --background: 224 24% 11%;
+  --muted: 222 20% 18%;
+  --accent: 222 20% 21%;
   --foreground: 210 40% 98%;
   --muted-foreground: 215 20% 65%;
   --primary: 217 91% 65%;

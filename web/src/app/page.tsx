@@ -1,4 +1,5 @@
-import { Dashboard } from "@/components/dashboard";
+import { DownloadWorkspace } from "@/components/download-workspace";
+
 export default function Home() {
-  return <Dashboard />;
+  return <DownloadWorkspace />;
 }

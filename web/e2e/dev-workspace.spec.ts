@@ -24,11 +24,11 @@ test("sharing stays absent with old enabled settings and cache, including its di
   await page.goto("/");
   await expect(page).toHaveTitle("TGFlow");
   await expect(
-    page.getByRole("heading", { name: "概览", exact: true }),
+    page.getByRole("heading", { name: "下载", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "主导航" }).getByRole("link"),
-  ).toHaveCount(7);
+  ).toHaveCount(5);
   await expect(page.locator('a[href="/share"]')).toHaveCount(0);
   await page
     .getByRole("navigation")
@@ -57,7 +57,7 @@ test("sharing stays absent with old enabled settings and cache, including its di
       .getByRole("dialog")
       .getByRole("navigation", { name: "主导航" })
       .getByRole("link"),
-  ).toHaveCount(7);
+  ).toHaveCount(5);
   await expect(page.locator('a[href="/share"]')).toHaveCount(0);
   if (process.env.TGFLOW_SCREENSHOT_DIR)
     await page.screenshot({
@@ -111,12 +111,12 @@ test("desktop routes, collapse, recorded failures and task control use live API 
   await page.setViewportSize({ width: 1505, height: 1045 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "概览", exact: true }),
+    page.getByRole("heading", { name: "下载", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("磁盘空间不足", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "主导航" }).getByRole("link"),
-  ).toHaveCount(7);
+  ).toHaveCount(5);
   await page.getByRole("button", { name: "折叠侧栏", exact: true }).click();
   await expect(page.getByRole("button", { name: "展开侧栏" })).toBeVisible();
   await page.reload();
@@ -143,7 +143,7 @@ test("desktop routes, collapse, recorded failures and task control use live API 
     .toBe(true);
   await page
     .getByRole("navigation")
-    .getByRole("link", { name: "下载任务", exact: true })
+    .getByRole("link", { name: "下载", exact: true })
     .click();
   await page.getByRole("tab", { name: "下载失败", exact: true }).click();
   await expect(page).toHaveURL(/downloadStatus=error/);
@@ -256,4 +256,82 @@ test("online size and format filters survive refresh and mobile navigation works
       ),
       fullPage: true,
     });
+});
+
+test("Telegram link downloads selected attachments directly from the home queue", async ({
+  page,
+  csrfToken,
+}) => {
+  const api = await installDevApi(page);
+  await page.goto("/");
+  await expect(page.getByLabel("使用账号")).toHaveValue("1");
+  const queue = page.getByRole("region", { name: "下载队列" });
+  await expect(queue.getByRole("button", { name: /云海雪山.mp4/ })).toHaveCount(
+    0,
+  );
+  await expect(
+    queue.getByRole("button", { name: "筛选", exact: true }),
+  ).toBeVisible();
+
+  const field = page.getByRole("textbox", { name: "Telegram 消息链接" });
+  await field.fill("https://example.com/video/128");
+  await page.getByRole("button", { name: "查看附件" }).click();
+  const form = page.getByRole("region", { name: "从 Telegram 链接下载" });
+  await expect(form.getByRole("alert")).toHaveText(
+    "请输入有效的 Telegram 消息链接",
+  );
+  expect(api.requests.some((url) => url.searchParams.has("link"))).toBe(false);
+
+  await field.fill("https://t.me/c/1000000/128?comment=5");
+  await page.getByRole("button", { name: "查看附件" }).click();
+  await expect(page.getByRole("heading", { name: "消息附件" })).toBeVisible();
+  const read = api.requests.find((url) => url.searchParams.has("link"));
+  expect(read?.pathname).toBe("/telegram/1/chat/-1/files");
+  expect(decodeURIComponent(read?.searchParams.get("link") ?? "")).toBe(
+    "https://t.me/c/1000000/128?comment=5",
+  );
+  await page.getByRole("checkbox", { name: "拍摄笔记.pdf" }).uncheck();
+  await page.getByRole("button", { name: "下载选中的 1 个文件" }).click();
+
+  await expect(page.getByText("已将 1 个文件加入下载队列")).toBeVisible();
+  await expect(
+    queue.getByRole("button", { name: /海岸短片.mp4/ }),
+  ).toBeVisible();
+  await expect(queue.getByRole("button", { name: /拍摄笔记.pdf/ })).toHaveCount(
+    0,
+  );
+  expect(
+    api.writes.filter((write) => write.path.endsWith("/file/start-download")),
+  ).toEqual([
+    {
+      path: "/1/file/start-download",
+      csrf: csrfToken,
+      body: {
+        fileId: 7,
+        telegramId: 1,
+        chatId: -100,
+        messageId: 128,
+        uniqueId: "attachment-7",
+      },
+    },
+  ]);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the compact settings page keeps account management and advanced tabs accessible", async ({
+  page,
+}) => {
+  await installDevApi(page);
+  await page.goto("/settings");
+  await expect(
+    page.getByRole("tab", { name: "统计", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "更多设置", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "关于", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "TGFlow", exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/tab=about/);
+  await page.getByRole("link", { name: "账号管理", exact: true }).click();
+  await expect(page).toHaveURL(/\/accounts$/);
 });

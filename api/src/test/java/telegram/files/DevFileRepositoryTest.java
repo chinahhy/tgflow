@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import telegram.files.repository.FileRecord;
+
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +20,31 @@ class DevFileRepositoryTest {
     @AfterEach
     void cleanup(Vertx vertx, VertxTestContext context) {
         DataVerticleTest.clear(vertx).onComplete(context.succeedingThenComplete());
+    }
+
+    @Test
+    void limitsTheUnfinishedQueueBeforePagination(Vertx vertx, VertxTestContext context) {
+        vertx.deployVerticle(new DataVerticle()).compose(_ -> {
+            var active = TdApiHelp.getFileHandler(TestMessages.file(1, "active.mp4", 10, false))
+                    .orElseThrow().convertFileRecord(5);
+            var completed = TdApiHelp.getFileHandler(TestMessages.file(2, "completed.mp4", 10, false))
+                    .orElseThrow().convertFileRecord(5);
+            var repo = DataVerticle.fileRepository;
+            return repo.create(active)
+                    .compose(_ -> repo.create(completed))
+                    .compose(_ -> repo.updateDownloadStatus(1, active.uniqueId(), "", FileRecord.DownloadStatus.downloading, null))
+                    .compose(_ -> repo.updateDownloadStatus(2, completed.uniqueId(), "/downloads/completed.mp4", FileRecord.DownloadStatus.completed, System.currentTimeMillis()))
+                    .compose(_ -> repo.getFiles(0, Map.of("taskOnly", "true", "unfinishedOnly", "true", "limit", "1")))
+                    .onSuccess(page -> context.verify(() -> {
+                        assertEquals(1, page.v3);
+                        assertEquals(active.uniqueId(), page.v1.getFirst().uniqueId());
+                    }))
+                    .compose(_ -> repo.getFiles(0, Map.of("taskOnly", "true", "downloadStatus", "completed")))
+                    .onSuccess(page -> context.verify(() -> {
+                        assertEquals(1, page.v3);
+                        assertEquals(completed.uniqueId(), page.v1.getFirst().uniqueId());
+                    }));
+        }).onComplete(context.succeedingThenComplete());
     }
 
     @Test

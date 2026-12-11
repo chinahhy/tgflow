@@ -14,10 +14,7 @@ export default function AutomationsPage() {
   const tab = params.get("tab") === "guide" ? "guide" : "rules";
   return (
     <div>
-      <PageHeading
-        title={t("Automations")}
-        description={t("Manage chat rules and learn how to configure them.")}
-      />
+      <PageHeading title={t("Automations")} />
       <Tabs
         value={tab}
         onValueChange={(value) => {

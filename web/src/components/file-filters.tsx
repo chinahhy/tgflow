@@ -668,6 +668,7 @@ interface FileFiltersProps {
   onFiltersChange: (filters: FileFilter) => void;
   clearFilters: () => void;
   showMobileLayoutToggle?: boolean;
+  inlineTrigger?: boolean;
 }
 
 export default function FileFilters({
@@ -677,6 +678,7 @@ export default function FileFilters({
   onFiltersChange,
   clearFilters,
   showMobileLayoutToggle = false,
+  inlineTrigger = false,
 }: FileFiltersProps) {
   useLocale();
   const pathname = usePathname();
@@ -693,7 +695,13 @@ export default function FileFilters({
     setLocalFilters(filters);
   }, [filters]);
 
+  const floatingTrigger = isMobile && !inlineTrigger;
   const filterCount = Object.entries(filters).filter(([key, value]) => {
+    if (
+      (inlineTrigger && key === "downloadStatus") ||
+      (key === "type" && value === "all")
+    )
+      return false;
     if (["offline", "sort", "order", "dateType", "sizeUnit"].includes(key))
       return false;
     if (typeof value === "string") return value !== "";
@@ -868,10 +876,10 @@ export default function FileFilters({
       <DrawerTrigger
         render={
           <Button
-            variant="outline"
+            variant={inlineTrigger ? "ghost" : "outline"}
             className={cn(
               "relative touch-none select-none gap-2",
-              isMobile
+              floatingTrigger
                 ? cn(
                     "fixed z-40 size-11 rounded-full shadow-lg transition-transform active:scale-95",
                     isDraggingBtn &&
@@ -882,7 +890,7 @@ export default function FileFilters({
                 : "",
             )}
             style={
-              isMobile && btnPos
+              floatingTrigger && btnPos
                 ? {
                     left: `${btnPos.x}px`,
                     top: `${btnPos.y}px`,
@@ -890,16 +898,22 @@ export default function FileFilters({
                   }
                 : undefined
             }
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
+            onTouchStart={floatingTrigger ? handleTouchStart : undefined}
+            onTouchMove={floatingTrigger ? handleTouchMove : undefined}
+            onTouchEnd={floatingTrigger ? handleTouchEnd : undefined}
             onClick={handleTriggerClick}
-            aria-label={isMobile ? t("Open filters") : undefined}
+            aria-label={floatingTrigger ? t("Open filters") : undefined}
           >
             <Filter />
-            {!isMobile && t("Filters")}
+            {!floatingTrigger && t("Filters")}
             {filterCount > 0 && (
-              <span className="absolute left-0 top-0 -ml-1 -mt-1 flex size-6 items-center justify-center rounded-full bg-red-500 text-xs text-white">
+              <span
+                className={cn(
+                  "flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs text-primary",
+                  floatingTrigger &&
+                    "absolute -left-1 -top-1 bg-primary text-primary-foreground",
+                )}
+              >
                 {filterCount}
               </span>
             )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import prettyBytes from "pretty-bytes";
 import { FileSearch, LoaderCircle } from "lucide-react";
 import FilePreview from "@/components/file-image";
@@ -13,7 +13,13 @@ import { useLocale } from "@/hooks/use-locale";
 import { t, translateError, formatDate } from "@/lib/i18n";
 import type { TelegramFile } from "@/lib/types";
 
-export function TaskStatus({ file }: { file: TelegramFile }) {
+function TaskStatus({
+  file,
+  showFailureTime,
+}: {
+  file: TelegramFile;
+  showFailureTime: boolean;
+}) {
   useLocale();
   const percentage =
     file.size > 0
@@ -31,7 +37,9 @@ export function TaskStatus({ file }: { file: TelegramFile }) {
   };
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm">
-      <span>{t(names[file.downloadStatus])}</span>
+      <span className={file.downloadStatus === "error" ? "sr-only" : undefined}>
+        {t(names[file.downloadStatus])}
+      </span>
       {file.downloadStatus === "downloading" && (
         <div className="flex items-center gap-3">
           <div
@@ -51,14 +59,17 @@ export function TaskStatus({ file }: { file: TelegramFile }) {
         </div>
       )}
       {file.downloadStatus === "error" && (
-        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-1">
           <span className="break-words">
             {file.errorMessage
               ? translateError(file.errorMessage)
               : t("No failure reason was recorded")}
           </span>
-          {file.errorAt ? (
-            <time dateTime={new Date(file.errorAt).toISOString()}>
+          {showFailureTime && file.errorAt ? (
+            <time
+              className="text-xs text-muted-foreground"
+              dateTime={new Date(file.errorAt).toISOString()}
+            >
               {formatDate(file.errorAt, {
                 dateStyle: "short",
                 timeStyle: "short",
@@ -71,62 +82,59 @@ export function TaskStatus({ file }: { file: TelegramFile }) {
   );
 }
 
-export function TaskList({
+function TaskList({
   files,
   onChange,
   onPreview,
+  showFailureTime,
 }: {
   files: TelegramFile[];
   onChange?: () => void;
-  onPreview?: (file: TelegramFile) => void;
+  onPreview: (file: TelegramFile) => void;
+  showFailureTime: boolean;
 }) {
   useLocale();
   return (
-    <div className="overflow-hidden rounded-lg border">
-      <div className="hidden grid-cols-[minmax(0,3.7fr)_1.6fr_minmax(0,4fr)_80px] gap-5 border-b bg-muted/40 px-5 py-4 text-base text-muted-foreground md:grid">
-        <span>{t("File")}</span>
-        <span>{t("Size")}</span>
-        <span>{t("Status")}</span>
-        <span className="text-right">{t("Actions")}</span>
-      </div>
-      <ul>
-        {files.map((file) => (
-          <li
-            key={file.uniqueId}
-            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b px-4 py-4 last:border-0 md:grid-cols-[minmax(0,3.7fr)_1.6fr_minmax(0,4fr)_80px] md:gap-5 md:px-5"
+    <ul className="divide-y border-y border-border">
+      {files.map((file) => (
+        <li
+          key={file.uniqueId}
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 py-4 sm:py-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.12fr)_80px] lg:gap-x-7 lg:py-[22px]"
+        >
+          <button
+            type="button"
+            className="flex min-w-0 items-center gap-3 rounded-lg text-left hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:gap-5"
+            onClick={() => onPreview(file)}
+            title={file.fileName}
           >
-            <button
-              className="flex min-w-0 items-center gap-4 text-left hover:text-primary"
-              onClick={() => onPreview?.(file)}
-              title={file.fileName}
+            <div
+              aria-hidden="true"
+              className="tgflow-cover h-12 w-[68px] shrink-0 overflow-hidden rounded-[9px] bg-muted md:h-[58px] md:w-[86px] xl:h-[68px] xl:w-[100px]"
             >
-              <div className="tgflow-cover h-14 w-20 shrink-0 overflow-hidden rounded-md bg-muted">
-                <FilePreview
-                  file={file}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <span className="min-w-0 truncate text-base font-medium">
+              <FilePreview file={file} className="h-full w-full object-cover" />
+            </div>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="truncate text-sm font-semibold sm:text-base">
                 {file.fileName || t("Unnamed attachment")}
               </span>
-            </button>
-            <span className="hidden text-base md:block">
-              {prettyBytes(file.size || 0)}
+              <span className="text-xs tabular-nums text-muted-foreground sm:text-sm">
+                {prettyBytes(file.size || 0)}
+              </span>
             </span>
-            <div className="col-span-2 min-w-0 md:col-span-1">
-              <TaskStatus file={file} />
-            </div>
-            <div className="col-start-2 row-start-1 flex justify-end md:col-auto md:row-auto">
-              <TaskActions file={file} onChange={onChange} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+          </button>
+          <div className="col-span-2 min-w-0 lg:col-span-1">
+            <TaskStatus file={file} showFailureTime={showFailureTime} />
+          </div>
+          <div className="col-start-2 row-start-1 flex justify-end lg:col-auto lg:row-auto">
+            <TaskActions file={file} onChange={onChange} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-export function FileCoverGrid({
+function FileCoverGrid({
   files,
   onPreview,
 }: {
@@ -167,16 +175,32 @@ export function FileLibrary({
   chatId = "-1",
   messageThreadId,
   link,
-  tasks = false,
 }: {
   accountId?: string;
   chatId?: string;
   messageThreadId?: number;
   link?: string;
+}) {
+  const model = useFiles(accountId, chatId, messageThreadId, link);
+  return (
+    <FileLibraryView model={model} accountId={accountId} chatId={chatId} />
+  );
+}
+
+export function FileLibraryView({
+  model,
+  accountId = "-1",
+  chatId = "-1",
+  tasks = false,
+  toolbar,
+}: {
+  model: ReturnType<typeof useFiles>;
+  accountId?: string;
+  chatId?: string;
   tasks?: boolean;
+  toolbar?: ReactNode;
 }) {
   useLocale();
-  const model = useFiles(accountId, chatId, messageThreadId, link);
   const [preview, setPreview] = useState<TelegramFile>();
   const [open, setOpen] = useState(false);
   const showPreview = (file: TelegramFile) => {
@@ -184,24 +208,34 @@ export function FileLibrary({
     setOpen(true);
   };
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-muted-foreground">
-          {t("Found {count} files", { count: model.loadedCount })}
-          {model.totalCount !== undefined ? ` / ${model.totalCount}` : ""}
-        </span>
+        {toolbar ?? (
+          <span className="text-sm text-muted-foreground">
+            {t("Found {count} files", {
+              count: model.totalCount ?? model.loadedCount,
+            })}
+          </span>
+        )}
         <FileFilters
           telegramId={accountId}
           chatId={chatId}
           filters={model.filters}
           onFiltersChange={model.handleFilterChange}
           clearFilters={model.clearFilters}
+          inlineTrigger={tasks}
         />
       </div>
-      {!model.isLoading && model.files.length === 0 && (
-        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
-          <FileSearch className="size-8" />
-          <p>{t("No files match the current filters")}</p>
+      {!model.isLoading && !model.error && model.files.length === 0 && (
+        <div className="flex flex-col items-center justify-center gap-2 border-y py-9 text-center text-sm text-muted-foreground">
+          {!tasks && <FileSearch className="size-6" aria-hidden="true" />}
+          <p>
+            {t(
+              tasks
+                ? "No downloads in this view"
+                : "No files match the current filters",
+            )}
+          </p>
           {model.hasMore && (
             <p className="text-sm">
               {t("More Telegram messages can still be scanned.")}
@@ -215,6 +249,7 @@ export function FileLibrary({
             files={model.files}
             onChange={() => void model.refresh()}
             onPreview={showPreview}
+            showFailureTime={model.filters.downloadStatus === "error"}
           />
         ) : (
           <FileCoverGrid files={model.files} onPreview={showPreview} />

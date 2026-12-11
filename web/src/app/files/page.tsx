@@ -7,12 +7,7 @@ export default function DownloadedPage() {
   useLocale();
   return (
     <div>
-      <PageHeading
-        title={t("Downloaded files")}
-        description={t(
-          "Browse completed files without changing their original names.",
-        )}
-      />
+      <PageHeading title={t("Downloaded files")} />
       <Files accountId="-1" chatId="-1" />
     </div>
   );

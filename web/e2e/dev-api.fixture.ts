@@ -102,6 +102,19 @@ export async function installDevApi(
   const sockets: WebSocketRoute[] = [];
   let proxys: unknown = options.proxyValue ?? null;
   const files = devFiles();
+  files.push(
+    ...[7, 8].map<TelegramFile>((id) => ({
+      ...files[0]!,
+      id,
+      uniqueId: "attachment-" + id,
+      fileName: id === 7 ? "海岸短片.mp4" : "拍摄笔记.pdf",
+      size: id === 7 ? 380_000_000 : 24_000,
+      downloadStatus: "idle",
+      downloadedSize: 0,
+      messageId: 128,
+      thumbnailFile: undefined,
+    })),
+  );
   const accounts: TelegramAccount[] =
     options.accounts ??
     (options.noAccounts
@@ -197,6 +210,10 @@ export async function installDevApi(
         if (account) account.proxy = String(body.proxyName ?? "");
       }
       if (path.endsWith("update-auto-settings")) auto = body as unknown as Auto;
+      if (path.endsWith("/file/start-download")) {
+        const file = files.find((item) => item.id === body.fileId);
+        if (file) file.downloadStatus = "downloading";
+      }
       if (path.endsWith("toggle-pause-download")) {
         const file = files.find((item) => item.id === body.fileId);
         if (file)
@@ -262,16 +279,20 @@ export async function installDevApi(
             }
           : { media: 6, photo: 0, video: 6, audio: 0, file: 0 };
     else if (path === "/files" || path.endsWith("/files")) {
-      let selected = files;
+      let selected = url.searchParams.has("link")
+        ? files.filter((file) => file.id >= 7)
+        : files.filter((file) => file.id < 7 || file.downloadStatus !== "idle");
       const status = url.searchParams.get("downloadStatus");
       if (status)
         selected = selected.filter((file) => file.downloadStatus === status);
       if (url.searchParams.get("taskOnly"))
+        selected = selected.filter((file) => file.downloadStatus !== "idle");
+      if (url.searchParams.get("extensions"))
+        selected = selected.filter((file) => file.fileName.endsWith(".mkv"));
+      if (url.searchParams.has("unfinishedOnly"))
         selected = selected.filter(
           (file) => file.downloadStatus !== "completed",
         );
-      if (url.searchParams.get("extensions"))
-        selected = selected.filter((file) => file.fileName.endsWith(".mkv"));
       if (url.searchParams.get("fromMessageId")) selected = [];
       body = {
         files: selected,
