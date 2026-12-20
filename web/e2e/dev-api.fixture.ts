@@ -61,7 +61,7 @@ export function devFiles(): TelegramFile[] {
     caption: "",
     localPath:
       file.downloadStatus === "completed"
-        ? `/downloads/files/${file.fileName}`
+        ? `/downloads/旅行摄影/${file.fileName}`
         : "",
     completionDate: 1793620000000 + file.id,
     startDate: 1793610000000,
@@ -265,7 +265,7 @@ export async function installDevApi(
       body = {
         appRoot: "/data",
         downloadRoot: "/downloads",
-        filesRoot: "/downloads/files",
+        filesRoot: "/downloads",
       };
     else if (path.endsWith("/files/count"))
       body =

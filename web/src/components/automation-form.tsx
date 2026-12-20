@@ -596,7 +596,7 @@ const getPolicyLegends = (): Record<
         </p>
         <p className="text-xs text-muted-foreground">{t("Example:")}</p>
         <p className="inline-block rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
-          {"/${Destination Folder}/${Telegram Id}/${Chat Id}/${file}"}
+          {t("Destination / Chat name / File name")}
         </p>
       </div>
     ),

@@ -28,7 +28,7 @@ class ConfigurationPathCompatibilityTest {
                 "A saved old path and a discovered /data path must not restore duplicate clients");
         var resolver = new SafePathResolver(List.of(data.resolve("account")));
         assertEquals(media.toRealPath(), resolver.requireAllowedRegularFile(oldMedia));
-        var storage = new DownloadStorage(temporary.resolve("downloads"), List.of(data.resolve("account")));
+        var storage = new DownloadStorage(temporary.resolve("downloads"), List.of(data.resolve("account")), data);
         assertEquals(storage.filesDirectory(account.toString()), storage.filesDirectory(oldAccount.toString()),
                 "Existing download staging must not be discarded after changing the configuration mount");
     }

@@ -35,6 +35,11 @@ class TelegramStorageFlowTest {
         file.local.canBeDeleted = true;
         file.local.canBeDownloaded = true;
         var gateway = new ScriptedTelegramGateway(request -> {
+            if (request instanceof TdApi.GetChat) {
+                TdApi.Chat chat = new TdApi.Chat();
+                chat.title = "旅行摄影";
+                return chat;
+            }
             if (request instanceof TdApi.GetFile) return file;
             if (request instanceof TdApi.AddFileToDownloads) return file;
             if (request instanceof TdApi.GetMessage) return message;
@@ -91,6 +96,7 @@ class TelegramStorageFlowTest {
                 .compose(preview -> {
                     context.verify(() -> {
                         assertEquals("Original name.MKV", Path.of(preview.v1).getFileName().toString());
+                        assertEquals(Path.of(Config.DOWNLOAD_ROOT, "旅行摄影", "Original name.MKV"), Path.of(preview.v1));
                         assertTrue(DownloadStorage.configured().isFinalized(preview.v1));
                         assertFalse(Files.exists(source));
                     });

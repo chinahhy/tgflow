@@ -48,6 +48,7 @@ public class AutomationsHolder {
                             .ifPresentOrElse(_ -> AUTO_RECORDS.add(item),
                                     () -> log.warn("Init auto records fail. Telegram verticle not found: %s".formatted(item.telegramId))));
                     TelegramVerticles.refreshIdlePolicies();
+                    TelegramVerticles.getAll().forEach(TelegramVerticle::prepareChatFolders);
                 })
                 .onFailure(e -> log.error("Init auto records failed!", e))
                 .mapEmpty();

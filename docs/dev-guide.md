@@ -39,15 +39,11 @@ volumes:
 | `./tgflow` 或指定的 SSD 目录 | `/data` | SQLite 数据库、TDLib 账号会话与索引、设置、日志 |
 | `./downloads` 或指定的 HDD 目录 | `/downloads` | TDLib 下载暂存、缩略图缓存和最终附件 |
 
-程序同时设置 TDLib 的 `databaseDirectory` 和 `filesDirectory`，所以大文件的下载暂存也位于 HDD。下载根目录内的结构为：
+手动、链接和自动下载都按聊天名称归档。假设 HDD 挂载目录名为 `tgflow`，群名为“旅行摄影”，下载完成后直接打开 `tgflow/旅行摄影/日落.mp4` 即可。无需开启自动转移。
 
-```text
-/downloads/
-  .tdlib/<账号目录摘要>/...           # TDLib 管理的暂存／缓存
-  files/<账号ID>/<聊天ID>/<消息ID>-<文件摘要>/<原始文件名>
-```
-
-正常文件名（包括中文、空格、大小写和扩展名）原样保留，不加说明文字或消息编号。不同消息里的同名文件通过父目录隔离。无文件名的附件采用 Telegram／TDLib 提供的后备名称；路径分隔符、控制字符等不适用于文件名的字符会替换，过长名称按 UTF-8 长度裁剪，并尽量保留扩展名。同一文件的重复完成通知可重入，不覆盖另一个大小不符的目标。
+- 同一群的同名文件依次保存为 `日落.mp4`、`日落 (2).mp4`。不同群同名时，后一个群的目录加序号。群名、文件名中的路径分隔符会被替换，超长名称按 UTF-8 字节裁剪。
+- 群名首次确定后写入 `/data/chat-folders.json`。相同群 ID 的多个账号共用目录，群改名后继续使用原目录。暂时取不到标题且没有映射时，使用“未命名聊天”并按需加序号。手动移动或改名会使已登记的路径失效。
+- `/downloads/.tdlib` 是下载盘上的隐藏暂存目录，保留它可继续未完成的下载。自动转移的“按聊天分组”也使用群名。显式设置的其他目标、添加说明及重复策略仍然生效。
 
 “设置 → 存储”显示实际容器目录，主机路径仍在 Compose 修改。使用非 root 的 `PUID/PGID` 时，两个专用目录及已有子目录须允许该 UID/GID 读写；启动脚本调整配置目录的所有者，但对下载目录只调整挂载根目录，不递归改动整个 HDD。
 
@@ -86,7 +82,22 @@ TELEGRAM_PROXY_URL: http://proxy-host:6666
 
 新示例不再读取 `.env` 中的 `PORT`、`CONFIG_DIR`、`DATA_DIR`、`DOWNLOAD_DIR`、`PUID/PGID`；直接修改 Compose 中对应数值或挂载左侧路径。已有部署必须沿用原主机配置目录并挂载到 `/data`，例如原来是 `./config:/app/data`，现在写 `./config:/data`。不要将已有数据误指向新建的空目录。镜像内部保留 `/app/data` 指向 `/data` 的兼容路径，让旧账号和文件记录继续可用；新记录使用 `/data`。升级前停止自己的 TGFlow 实例，备份完整配置目录、下载目录及 `.env`；恢复时使用同一次备份。
 
-本版本不会批量重命名或迁移历史已完成文件，原有效路径继续可用；新完成的下载才进入新的原名目录。正在下载的旧任务及旧文件的处理应先在独立备份上验证。直接切回旧镜像不能保证旧版理解 dev 的文件路径；回退应恢复对应镜像与匹配的数据备份。开发和发布本身不操作 NAS 上的现有容器。
+升级后旧文件仍按原路径读取。默认只改变新下载的保存位置。需要把历史文件归入群名目录时，使用仓库内的 `scripts/migrate-chat-folders.py`，适用于 Python 3.9+、SQLite 和支持同盘硬链接的专用下载卷。
+
+1. 先备份配置和下载数据，保留旧镜像。启动新版，让已登录账号为自动化群组生成 `/data/chat-folders.json`。检查群名映射。没有映射的历史群组不会自动猜测名称。
+2. 在宿主机将 `DATA`、`DOWNLOADS` 设为实际挂载目录。先预演，核对数量、重名数和缺失名称。预演只读，缺少映射时以临时名称统计。确认 `missing_names` 为 0 后停掉写入该目录的 TGFlow 实例，复查没有其他写入。
+3. 正式整理使用同盘硬链接，逐个核对设备、文件编号和字节数，事务更新 SQLite 的 `local_path`。没有登记的附件按原目录的群归属保留，不创建下载记录。识别范围为 `files/账号ID/聊天ID/消息ID-摘要/文件` 和 `账号ID/聊天ID/文件`。发现未知文件结构、符号链接、登记文件缺失或大小不一致时中止。
+
+```bash
+python3 scripts/migrate-chat-folders.py --data "$DATA" --downloads "$DOWNLOADS"
+# 停止 TGFlow 并核对备份后执行，回滚目录必须尚不存在
+BACKUP="$DOWNLOADS/.tgflow-rollback-$(date +%Y%m%d-%H%M%S)"
+python3 scripts/migrate-chat-folders.py --data "$DATA" --downloads "$DOWNLOADS" --apply "$BACKUP"
+# 复查待整理数量为 0，再启动容器，检查已下载列表与文件预览
+python3 scripts/migrate-chat-folders.py --data "$DATA" --downloads "$DOWNLOADS"
+```
+
+回滚时先停写，运行 `python3 scripts/migrate-chat-folders.py --data "$DATA" --downloads "$DOWNLOADS" --restore "$BACKUP"`。回滚目录内保留原目录及路径清单，硬链接与新文件共享内容，无法保护文件内容免遭修改。保留期间删除新目录中的文件不会立即释放对应空间。若应用已写入其他新数据，先核对冲突，必要时使用匹配版本的完整备份恢复。
 
 ## HTTPS 反向代理
 

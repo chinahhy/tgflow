@@ -122,7 +122,7 @@ docker compose exec -it tgflow tfm admin apply-reset <管理员用户名>
 
 ### 数据目录与升级
 
-`./tgflow` 挂载到 `/data`，保存数据库、账号会话、索引、配置与日志；`./downloads` 挂载到 `/downloads`，保存下载暂存与新完成的原名附件。历史有效文件不批量迁移。目录含义、双硬盘示例与回退要求见 [dev 使用指南](docs/dev-guide.md)。
+`./tgflow` 挂载到 `/data`，保存数据库、账号会话、索引、配置与日志；`./downloads` 挂载到 `/downloads`，保存隐藏的下载暂存和按群名归档的附件。默认路径为 `/downloads/群组名称/文件名`，同名文件自动加序号。历史文件可用离线工具统一整理。目录含义、双硬盘示例与回退要求见 [dev 使用指南](docs/dev-guide.md)。
 
 从旧 `/app/data` 升级时，将原来的**同一个主机配置目录**改挂载到 `/data` 即可，无需移动或重建数据；例如旧目录是 `./config`，就使用 `./config:/data`。镜像保留 `/app/data` 到 `/data` 的内部兼容路径，旧账号及历史文件的绝对路径仍可读取。新示例的 `./tgflow` 仅是默认目录名，不会自动导入其他目录的数据。
 

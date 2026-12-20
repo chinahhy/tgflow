@@ -39,6 +39,7 @@ public class TelegramVerticle extends AbstractVerticle {
     private final TelegramGatewayFactory gatewayFactory;
 
     private TelegramChats telegramChats;
+    private final Map<String, Future<JsonObject>> completing = new HashMap<>();
 
     public boolean authorized = false;
 
@@ -1341,6 +1342,7 @@ public class TelegramVerticle extends AbstractVerticle {
                 sendEvent(EventPayload.build(EventPayload.TYPE_AUTHORIZATION, authorizationState));
                 telegramChats.loadMainChatList();
                 telegramChats.loadArchivedChatList();
+                prepareChatFolders();
                 if (becameActive) scheduleIdleSleep();
                 break;
             case TdApi.AuthorizationStateLoggingOut.CONSTRUCTOR:
@@ -1496,17 +1498,62 @@ public class TelegramVerticle extends AbstractVerticle {
                     return Future.succeededFuture();
                 });
     }
-    private Future<JsonObject> completeDownload(TdApi.File file, FileRecord record) {
-        if (record.isDownloadStatus(FileRecord.DownloadStatus.completed)
-                && StrUtil.isNotBlank(record.localPath()) && FileUtil.exist(record.localPath())) {
-            return Future.succeededFuture(new JsonObject());
+
+    private Future<String> chatTitle(long chatId) {
+        if (telegramRecord != null && chatId == telegramRecord.id()) return Future.succeededFuture("收藏夹");
+        TdApi.Chat cached = getChat(chatId);
+        if (cached != null && StrUtil.isNotBlank(cached.title)) return Future.succeededFuture(cached.title);
+        return client.execute(new TdApi.GetChat(chatId), 5000, vertx)
+                .map(chat -> chat.title).otherwise((String) null);
+    }
+
+    // Also register existing automation chats that have no new downloads yet. Do not
+    // create empty media directories or wake a sleeping Telegram session to do this.
+    void prepareChatFolders() {
+        if (!authorized || telegramRecord == null) return;
+        for (long chatId : AutomationsHolder.INSTANCE.autoRecords().getItems(telegramRecord.id()).keySet()) {
+            chatTitle(chatId).onSuccess(title -> {
+                if (StrUtil.isNotBlank(title)) {
+                    vertx.executeBlocking(() -> DownloadStorage.configured().folders.resolve(chatId, title))
+                            .onFailure(e -> log.warn("Cannot prepare download directory for chat {}", chatId));
+                }
+            });
         }
-        return vertx.<String>executeBlocking(() -> DownloadStorage.configured().publish(record, file.local.path))
-                .compose(path -> DataVerticle.fileRepository.updateDownloadStatus(file.id, file.remote.uniqueId,
-                        path, FileRecord.DownloadStatus.completed, System.currentTimeMillis()))
-                .compose(update -> DownloadFailures.clear(record.uniqueId()).map(update))
-                .recover(error -> persistDownloadFailure(record, error, "FILE_STORAGE_FAILED")
-                        .compose(_ -> Future.failedFuture(error)));
+    }
+
+    private synchronized Future<JsonObject> completeDownload(TdApi.File file, FileRecord record) {
+        String id = record.uniqueId();
+        Future<JsonObject> running = completing.get(id);
+        if (running != null) return running;
+        // A TDLib event and a manual reconciliation may have read the same stale DB row.
+        var result = DataVerticle.fileRepository.getByUniqueId(id)
+                .compose(current -> {
+                    if (current == null) return Future.failedFuture("File not found");
+                    if (current.isDownloadStatus(FileRecord.DownloadStatus.completed)
+                            && StrUtil.isNotBlank(current.localPath()) && FileUtil.exist(current.localPath())) {
+                        return Future.succeededFuture(new JsonObject());
+                    }
+                    Future<String> title = "thumbnail".equals(current.type())
+                            ? Future.succeededFuture() : chatTitle(current.chatId());
+                    DownloadStorage storage = DownloadStorage.configured();
+                    return title.compose(name -> vertx.executeBlocking(() -> storage.publish(current, file.local.path, name)))
+                            .compose(path -> DataVerticle.fileRepository.updateDownloadStatus(file.id, id,
+                                    path, FileRecord.DownloadStatus.completed, System.currentTimeMillis()))
+                            .onSuccess(_ -> vertx.executeBlocking(() -> {
+                                storage.committed(current);
+                                return null;
+                            }).onFailure(e -> log.warn("Failed to clear completed download receipt")))
+                            .compose(update -> DownloadFailures.clear(id).map(update))
+                            .recover(error -> persistDownloadFailure(current, error, "FILE_STORAGE_FAILED")
+                                    .compose(_ -> Future.failedFuture(error)));
+                });
+        completing.put(id, result);
+        result.onComplete(_ -> {
+            synchronized (this) {
+                completing.remove(id, result);
+            }
+        });
+        return result;
     }
 
     private Future<Void> persistDownloadFailure(FileRecord record, Throwable error, String code) {

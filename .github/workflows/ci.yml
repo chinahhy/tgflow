@@ -31,6 +31,8 @@ jobs:
         run: |
           curl --fail --location --retry 3 -o ../libs.zip https://github.com/p-vorobyev/spring-boot-starter-telegram/releases/download/1.15.0/libs.zip
           unzip -q ../libs.zip -d ..
+      - name: Verify offline chat folder migration and rollback
+        run: python3 ../scripts/test_migrate_chat_folders.py
       - name: Test and package API once
         run: ./gradlew test jacocoTestReport shadowJar --no-daemon
       - name: Prepare Docker API artifacts

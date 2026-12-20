@@ -246,7 +246,7 @@ public class HttpVerticle extends AbstractVerticle {
         router.get("/storage").handler(ctx -> ctx.json(new JsonObject()
                 .put("appRoot", Config.APP_ROOT)
                 .put("downloadRoot", Config.DOWNLOAD_ROOT)
-                .put("filesRoot", Path.of(Config.DOWNLOAD_ROOT, "files").toString())));
+                .put("filesRoot", Config.DOWNLOAD_ROOT)));
         router.get("/files").handler(this::handleFiles);
         router.post("/files/start-download-multiple").handler(this::handleFileStartDownloadMultiple);
         router.post("/files/cancel-download-multiple").handler(this::handleFileCancelDownloadMultiple);

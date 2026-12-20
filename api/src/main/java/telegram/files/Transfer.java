@@ -1,6 +1,5 @@
 package telegram.files;
 
-import cn.hutool.core.convert.Convert;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.text.StrFormatter;
 import cn.hutool.core.util.StrUtil;
@@ -18,6 +17,8 @@ import telegram.files.repository.FileRecord;
 import telegram.files.repository.SettingAutoRecords;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
@@ -93,6 +94,16 @@ public abstract class Transfer {
             }
 
             String transferPath = getTransferPath(fileRecord);
+            // Automatic transfer may point straight back to the default chat folder.
+            // In particular HASH must never delete the original by comparing it to itself.
+            Path target = Path.of(transferPath);
+            boolean alreadyGrouped = this instanceof GroupByChat &&
+                    Files.isSameFile(originFile.toPath().toAbsolutePath().getParent(), target.toAbsolutePath().getParent());
+            if (Files.exists(target) && (Files.isSameFile(originFile.toPath(), target)
+                    || (alreadyGrouped && duplicationPolicy == DuplicationPolicy.SKIP))) {
+                transferStatusUpdated.accept(new TransferStatusUpdated(fileRecord, FileRecord.TransferStatus.completed, fileRecord.localPath()));
+                return;
+            }
             boolean isOverwrite = false;
             if (FileUtil.exist(transferPath)) {
                 if (duplicationPolicy == DuplicationPolicy.SKIP) {
@@ -178,7 +189,7 @@ public abstract class Transfer {
         if (maxStem > 0 && stem.length() > maxStem) {
             stem = stem.substring(0, maxStem).trim();
         }
-        return stem + suffix;
+        return DownloadStorage.safeFileName(stem + suffix, originalName);
     }
 
     private static String sanitizeForFileName(String text) {
@@ -199,7 +210,7 @@ public abstract class Transfer {
         return transferRecord;
     }
 
-    protected abstract String getTransferPath(FileRecord fileRecord);
+    protected abstract String getTransferPath(FileRecord fileRecord) throws IOException;
 
     static class GroupByChat extends Transfer {
 
@@ -208,13 +219,20 @@ public abstract class Transfer {
         }
 
         @Override
-        protected String getTransferPath(FileRecord fileRecord) {
-            String name = buildFileName(fileRecord);
-            return Path.of(destination,
-                    Convert.toStr(fileRecord.telegramId()),
-                    Convert.toStr(fileRecord.chatId()),
-                    name
-            ).toString();
+        protected String getTransferPath(FileRecord fileRecord) throws IOException {
+            String title = TelegramVerticles.get(fileRecord.telegramId())
+                    .map(t -> t.getChat(fileRecord.chatId())).map(chat -> chat.title).orElse(null);
+            String name = DownloadStorage.configured().folders.resolve(fileRecord.chatId(), title);
+            Path directory = ChatFolders.directory(Path.of(destination), name);
+            Path source = Path.of(fileRecord.localPath());
+            String targetName = buildFileName(fileRecord);
+            if (Files.isSameFile(directory, source.toAbsolutePath().getParent())) {
+                String original = DownloadStorage.safeFileName(fileRecord.fileName(), source.getFileName().toString());
+                if (targetName.equals(original)) {
+                    return fileRecord.localPath(); // Preserve suffixes already assigned during publication.
+                }
+            }
+            return directory.resolve(targetName).toString();
         }
     }
 
@@ -305,7 +323,7 @@ public abstract class Transfer {
          */
         DIRECT,
         /**
-         * Transfer files by chat id
+         * Transfer files by chat name
          */
         GROUP_BY_CHAT,
         /**

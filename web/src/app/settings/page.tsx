@@ -123,7 +123,7 @@ export default function SettingsPage() {
                 {[
                   { key: "appRoot", name: "Application state directory" },
                   { key: "downloadRoot", name: "Download directory" },
-                  { key: "filesRoot", name: "Completed file directory" },
+                  { key: "filesRoot", name: "Completed file path" },
                 ].map((item) => (
                   <div
                     key={item.key}
@@ -133,8 +133,13 @@ export default function SettingsPage() {
                       {t(item.name)}
                     </dt>
                     <dd className="break-all font-mono text-sm">
-                      {storage.data?.[item.key as keyof typeof storage.data] ??
-                        t("Loading...")}
+                      {item.key === "filesRoot" && storage.data
+                        ? storage.data.filesRoot +
+                          "/" +
+                          t("Chat name/File name")
+                        : (storage.data?.[
+                            item.key as keyof typeof storage.data
+                          ] ?? t("Loading..."))}
                     </dd>
                   </div>
                 ))}
@@ -142,7 +147,7 @@ export default function SettingsPage() {
             )}
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t(
-                "These are container paths. Configure the SSD and HDD host mounts in Docker Compose. Download staging also uses the download volume.",
+                "Downloads are grouped by chat automatically. Duplicate names get a number. Staging stays in the hidden .tdlib folder on the download volume. Configure host paths in Docker Compose.",
               )}
             </p>
             {proxyAccounts.length > 0 && (
