@@ -453,12 +453,15 @@ public class TelegramVerticle extends AbstractVerticle {
 
     private Future<FileRecord> startTelegramDownload(Long chatId, Long messageId, Integer fileId) {
         return Future.all(
-                        client.execute(new TdApi.GetFile(fileId)),
+                        client.execute(new TdApi.GetFile(fileId), true),
                         client.execute(new TdApi.GetMessage(chatId, messageId)),
                         client.execute(new TdApi.GetMessageThread(chatId, messageId), true)
                 )
                 .compose(results -> {
-                    TdApi.File file = results.resultAt(0);
+                    TdApi.File requested = results.resultAt(0);
+                    TdApi.Message message = results.resultAt(1);
+                    TdApi.File actual = TdApiHelp.getFileHandler(message).orElseThrow().getFile();
+                    TdApi.File file = matches(requested, actual.remote.uniqueId) ? requested : actual;
                     return DataVerticle.fileRepository.getByUniqueId(file.remote.uniqueId)
                             .map(fileRecord -> Tuple.tuple(file,
                                     results.<TdApi.Message>resultAt(1),
@@ -497,14 +500,14 @@ public class TelegramVerticle extends AbstractVerticle {
                                 return Future.succeededFuture();
                             })
                             .compose(ignore -> DownloadFailures.clear(fileRecord.uniqueId()))
-                            .compose(ignore -> client.execute(new TdApi.AddFileToDownloads(fileId, chatId, messageId, 32)))
-                            .compose(ignore -> DataVerticle.fileRepository.updateDownloadStatus(fileId, fileRecord.uniqueId(),
+                            .compose(ignore -> client.execute(new TdApi.AddFileToDownloads(file.id, chatId, messageId, 32)))
+                            .compose(ignore -> DataVerticle.fileRepository.updateDownloadStatus(file.id, fileRecord.uniqueId(),
                                     file.local == null ? null : file.local.path, FileRecord.DownloadStatus.downloading, null))
                             .recover(error -> persistDownloadFailure(fileRecord, error, "DOWNLOAD_START_FAILED")
                                     .compose(_ -> Future.failedFuture(error)))
                             .onSuccess(ignore -> {
                                 sendEvent(EventPayload.build(EventPayload.TYPE_FILE_STATUS, new JsonObject()
-                                        .put("fileId", fileId)
+                                        .put("fileId", file.id)
                                         .put("uniqueId", fileRecord.uniqueId())
                                         .put("downloadStatus", FileRecord.DownloadStatus.downloading)
                                 ));
@@ -681,7 +684,7 @@ public class TelegramVerticle extends AbstractVerticle {
                         }
                     }
 
-                    if (file != null && file.local != null && StrUtil.isNotBlank(file.local.path) && FileUtil.exist(file.local.path)) {
+                    if (matches(file, uniqueId) && file.local != null && StrUtil.isNotBlank(file.local.path) && FileUtil.exist(file.local.path)) {
                         return client.execute(new TdApi.DeleteFile(fileId))
                                 .map(file);
                     } else if (!fileRecord.isTransferStatus(FileRecord.TransferStatus.completed)
@@ -1167,43 +1170,45 @@ public class TelegramVerticle extends AbstractVerticle {
         return Future.succeededFuture();
     }
 
-    private void reconcileDownloadStatuses() {
-        if (!authorized || telegramRecord == null) {
-            return;
-        }
+    private static boolean matches(TdApi.File file, String uniqueId) {
+        return file != null && file.remote != null && StrUtil.isNotBlank(uniqueId)
+                && uniqueId.equals(file.remote.uniqueId);
+    }
 
-        log.trace("[%s] Starting download status reconciliation".formatted(getRootId()));
-
-        DataVerticle.fileRepository.getByDownloadStatus(telegramRecord.id(), FileRecord.DownloadStatus.downloading)
-                .onSuccess(fileRecords -> {
-                    if (fileRecords == null || fileRecords.isEmpty()) {
-                        return;
-                    }
-
-                    log.debug("[%s] Reconciling %d files with 'downloading' status".formatted(getRootId(), fileRecords.size()));
-                    int[] reconciledCount = {0};
-
-                    fileRecords.forEach(fileRecord -> {
-                        client.execute(new TdApi.GetFile(fileRecord.id()))
-                                .onSuccess(file -> {
-                                    if (file.local != null && file.local.isDownloadingCompleted) {
-                                        log.info("[%s] Reconciliation: File completed but not updated in DB: %s".formatted(getRootId(), file.remote.uniqueId));
-                                        reconciledCount[0]++;
-
-                                        completeDownload(file, fileRecord).onSuccess(result -> {
-                                            sendFileStatusHttpEvent(file, result);
-                                            log.debug("[%s] Reconciliation fixed file status: %s".formatted(getRootId(), file.remote.uniqueId));
-                                        });
-                                    }
-                                })
-                                .onFailure(e -> log.trace("[%s] Failed to get file during reconciliation: %s - %s".formatted(getRootId(), fileRecord.uniqueId(), e.getMessage())));
-                    });
-
-                    if (reconciledCount[0] > 0) {
-                        log.info("[%s] Reconciliation completed: fixed %d stuck downloads".formatted(getRootId(), reconciledCount[0]));
-                    }
+    // Numeric TDLib file IDs can be reused after a restart, even for a thumbnail.
+    // Only rebind to a file from the original message with the same remote unique ID.
+    Future<Void> reconcileDownload(FileRecord record) {
+        return client.execute(new TdApi.GetFile(record.id()), true)
+                .compose(file -> {
+                    if (matches(file, record.uniqueId())) return Future.succeededFuture(file);
+                    return client.execute(new TdApi.GetMessageLocally(record.chatId(), record.messageId()), true)
+                            .compose(message -> {
+                                if (message == null) return Future.succeededFuture();
+                                TdApi.File actual = TdApiHelp.getFileHandler(message)
+                                        .map(TdApiHelp.FileHandler::getFile).orElse(null);
+                                if (!matches(actual, record.uniqueId())) return Future.succeededFuture();
+                                return DataVerticle.fileRepository.updateFileId(actual.id, record.uniqueId()).map(actual);
+                            });
                 })
-                .onFailure(e -> log.error("[%s] Failed to get downloading files for reconciliation: %s".formatted(getRootId(), e.getMessage())));
+                .compose(file -> {
+                    if (file == null || file.local == null) return Future.succeededFuture();
+                    if (file.local.isDownloadingCompleted) {
+                        return completeDownload(file, record)
+                                .onSuccess(result -> sendFileStatusHttpEvent(file, result)).mapEmpty();
+                    }
+                    if (file.id != record.id() && file.local.isDownloadingActive) {
+                        return DownloadFailures.clear(record.uniqueId());
+                    }
+                    return Future.succeededFuture();
+                });
+    }
+
+    private void reconcileDownloadStatuses() {
+        if (!authorized || telegramRecord == null) return;
+        DataVerticle.fileRepository.getByDownloadStatus(telegramRecord.id(), FileRecord.DownloadStatus.downloading)
+                .onSuccess(records -> records.forEach(record -> reconcileDownload(record)
+                        .onFailure(e -> log.debug("Cannot reconcile download for message {}", record.messageId()))))
+                .onFailure(e -> log.error("Failed to get downloading files for reconciliation", e));
     }
 
     private void onConnectionStateUpdated(TdApi.ConnectionState connectionState) {
@@ -1523,6 +1528,7 @@ public class TelegramVerticle extends AbstractVerticle {
 
     private synchronized Future<JsonObject> completeDownload(TdApi.File file, FileRecord record) {
         String id = record.uniqueId();
+        if (!matches(file, id)) return Future.failedFuture("Attachment identity changed");
         Future<JsonObject> running = completing.get(id);
         if (running != null) return running;
         // A TDLib event and a manual reconciliation may have read the same stale DB row.

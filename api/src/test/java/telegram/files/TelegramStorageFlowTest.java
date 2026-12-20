@@ -113,6 +113,69 @@ class TelegramStorageFlowTest {
     }
 
     @Test
+    void reconciliationRejectsSameSizeReusedIdsAndRecoversTheOriginalMessage(
+            Vertx vertx, VertxTestContext context) throws Exception {
+        Path account = Files.createDirectories(Path.of(Config.TELEGRAM_ROOT, "reused-id"));
+        Path staging = DownloadStorage.configured().filesDirectory(account.toString());
+        Path wrong = Files.writeString(staging.resolve("other-file"), "bad");
+        Path correct = Files.writeString(staging.resolve("right-file"), "yes");
+        var message = TestMessages.file(77, "archive.mp4", 3, true);
+        var handler = TdApiHelp.getFileHandler(message).orElseThrow();
+        var original = handler.convertFileRecord(1);
+        TdApi.File actual = handler.getFile();
+        actual.id = 902;
+        actual.local = new TdApi.LocalFile();
+        actual.local.isDownloadingCompleted = true;
+        actual.local.path = correct.toString();
+        var other = TestMessages.file(78, "thumbnail.jpg", 3, false);
+        TdApi.File reused = TdApiHelp.getFileHandler(other).orElseThrow().getFile();
+        reused.id = original.id();
+        reused.local = new TdApi.LocalFile();
+        reused.local.isDownloadingCompleted = true;
+        reused.local.path = wrong.toString();
+        var resolved = new java.util.concurrent.atomic.AtomicReference<>(other);
+        var gateway = new ScriptedTelegramGateway(request -> {
+            if (request instanceof TdApi.GetFile) return reused;
+            if (request instanceof TdApi.GetMessageLocally) return resolved.get();
+            if (request instanceof TdApi.GetChat) {
+                TdApi.Chat chat = new TdApi.Chat();
+                chat.title = "旅行摄影";
+                return chat;
+            }
+            return new TdApi.Ok();
+        });
+        var telegram = new TelegramVerticle(new TelegramRecord(1, "test", account.toString(), null), () -> gateway);
+        telegram.init(vertx, vertx.getOrCreateContext());
+        telegram.initializeTelegramGateway();
+        telegram.client = gateway;
+        vertx.deployVerticle(new DataVerticle())
+                .compose(_ -> DataVerticle.fileRepository.create(original))
+                .compose(_ -> DataVerticle.fileRepository.updateDownloadStatus(original.id(), original.uniqueId(),
+                        null, FileRecord.DownloadStatus.downloading, null))
+                .compose(_ -> telegram.reconcileDownload(original))
+                .compose(_ -> DataVerticle.fileRepository.getByUniqueId(original.uniqueId()))
+                .compose(current -> {
+                    context.verify(() -> {
+                        assertEquals(original.id(), current.id());
+                        assertEquals("downloading", current.downloadStatus());
+                        assertTrue(Files.exists(wrong));
+                        assertTrue(Files.exists(correct));
+                    });
+                    resolved.set(message);
+                    return telegram.reconcileDownload(current);
+                })
+                .compose(_ -> DataVerticle.fileRepository.getByUniqueId(original.uniqueId()))
+                .onComplete(context.succeeding(current -> context.verify(() -> {
+                    assertEquals(902, current.id());
+                    assertEquals("completed", current.downloadStatus());
+                    assertEquals("yes", Files.readString(Path.of(current.localPath())));
+                    assertEquals("bad", Files.readString(wrong));
+                    assertFalse(Files.exists(correct));
+                    context.completeNow();
+                })));
+    }
+
+    @Test
     void tdlibReceivesSeparateDatabaseAndFileDirectories(Vertx vertx, VertxTestContext context) throws Exception {
         Path account = Files.createDirectories(Path.of(Config.TELEGRAM_ROOT, "parameters-account"));
         var gateway = new ScriptedTelegramGateway(_ -> new TdApi.Ok());
