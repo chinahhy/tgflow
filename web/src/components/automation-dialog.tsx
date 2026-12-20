@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import React, { useEffect, useState } from "react";
+import { useSWRConfig } from "swr";
 import useSWRMutation from "swr/mutation";
 import { POST } from "@/lib/api";
 import { useDebounce } from "use-debounce";
@@ -22,6 +23,7 @@ import { useTelegramChat } from "@/hooks/use-telegram-chat";
 import { Label } from "@/components/ui/label";
 import {
   defaultAutomation,
+  readAutomation,
   automationValidationError,
 } from "@/lib/automation-settings";
 import { type Auto } from "@/lib/types";
@@ -92,6 +94,7 @@ export default function AutomationDialog() {
   const accountId = useSearchParams().get("id") ?? undefined;
   const { isLoading, chat, reload } = useTelegramChat();
   const { toast } = useToast();
+  const { mutate } = useSWRConfig();
   const [open, setOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [auto, setAuto] = useState<Auto>(defaultAutomation);
@@ -118,6 +121,7 @@ export default function AutomationDialog() {
           title: t("Auto settings updated!"),
         });
         void reload();
+        void mutate("/automations/chats");
         setEditMode(false);
         setTimeout(() => {
           setOpen(false);
@@ -131,12 +135,16 @@ export default function AutomationDialog() {
   });
 
   useEffect(() => {
+    if (!open) setEditMode(false);
+  }, [open]);
+  useEffect(() => {
+    if (editMode) return;
     if (chat?.auto) {
-      setAuto(chat.auto);
+      setAuto(readAutomation(chat.auto));
     } else {
       setAuto(defaultAutomation());
     }
-  }, [chat]);
+  }, [chat, editMode]);
 
   if (isLoading) {
     return <Skeleton className="h-8 w-32" />;
@@ -161,7 +169,7 @@ export default function AutomationDialog() {
       >
         <DialogHeader className="border-b bg-muted/30 px-5 py-4 text-left">
           <DialogTitle className="truncate text-base">
-            {t("Update Auto Settings for")} {chat?.name ?? "Unknown Chat"}
+            {t("Update Auto Settings for")} {chat?.name ?? t("Unknown Chat")}
           </DialogTitle>
           <DialogDescription>
             {t(
@@ -202,20 +210,20 @@ export default function AutomationDialog() {
                         label={t("Query Keyword")}
                         value={
                           chat.auto.download.rule.query ||
-                          "No keyword specified"
+                          t("No keyword specified")
                         }
                       />
                       <DetailBlock
                         label={t("Filter Expression")}
                         value={
                           chat.auto.download.rule.filterExpr ||
-                          "No filter expression specified"
+                          t("No filter expression specified")
                         }
                       />
 
                       <DetailBlock label={t("File Types")}>
                         <div className="mt-2 flex flex-wrap gap-2">
-                          {chat.auto.download.rule.fileTypes.length > 0 ? (
+                          {chat.auto.download.rule.fileTypes?.length > 0 ? (
                             chat.auto.download.rule.fileTypes.map((type) => (
                               <Badge
                                 key={t(type)}

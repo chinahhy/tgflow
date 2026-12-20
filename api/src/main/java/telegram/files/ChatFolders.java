@@ -16,6 +16,16 @@ final class ChatFolders {
         this.downloads = downloads;
     }
 
+    // Read only the persisted mapping. Rendering the UI must never reserve a name.
+    JsonObject snapshot() throws IOException {
+        if (!Files.isRegularFile(index, LinkOption.NOFOLLOW_LINKS)) return new JsonObject();
+        var names = new JsonObject(Files.readString(index));
+        names.getMap().entrySet().removeIf(entry -> !entry.getKey().matches("-?[0-9]+")
+                || !(entry.getValue() instanceof String name)
+                || name.isEmpty() || !name.equals(sanitize(name)) || name.equalsIgnoreCase("files"));
+        return names;
+    }
+
     synchronized String resolve(long chatId, String title) throws IOException {
         JsonObject names = Files.exists(index) ? new JsonObject(Files.readString(index)) : new JsonObject();
         String key = Long.toString(chatId);

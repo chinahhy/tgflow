@@ -27,12 +27,39 @@ export function defaultAutomation(): Auto {
   };
 }
 
+// Older chat records may omit inactive sections or use null for unbounded fields.
+export function readAutomation(auto?: Auto): Auto {
+  const defaults = defaultAutomation();
+  if (!auto) return defaults;
+  const rule = auto.download?.rule;
+  return {
+    ...auto,
+    preload: auto.preload ?? defaults.preload,
+    download: {
+      ...defaults.download,
+      ...auto.download,
+      rule: {
+        ...defaults.download.rule,
+        ...rule,
+        fileTypes: rule?.fileTypes ?? [],
+        query: rule?.query ?? "",
+        filterExpr: rule?.filterExpr ?? "",
+      },
+    },
+    transfer: {
+      ...defaults.transfer,
+      ...auto.transfer,
+      rule: { ...defaults.transfer.rule, ...auto.transfer?.rule },
+    },
+  };
+}
+
 export function automationValidationError(auto: Auto): string | undefined {
   const rule = auto.download.rule;
   if (
-    (rule.minSize !== undefined &&
+    (rule.minSize != null &&
       (!Number.isFinite(rule.minSize) || rule.minSize < 0)) ||
-    (rule.maxSize !== undefined &&
+    (rule.maxSize != null &&
       (!Number.isFinite(rule.maxSize) || rule.maxSize < (rule.minSize ?? 0)))
   )
     return "Maximum size must be greater than or equal to minimum size.";

@@ -82,10 +82,14 @@ export default function AccountSelect({
                   />
                   <AvatarFallback>{account.name[0]}</AvatarFallback>
                 </Avatar>
-                <div className="flex flex-col">
-                  <span className="font-medium">{account.name}</span>
+                <div className="flex min-w-0 flex-col">
+                  <span className="max-w-48 truncate font-medium">
+                    {account.name}
+                  </span>
                   <span className="text-xs text-muted-foreground">
-                    {account.phoneNumber}
+                    {account.phoneNumber
+                      ? "••• " + account.phoneNumber.slice(-4)
+                      : ""}
                   </span>
                 </div>
               </div>

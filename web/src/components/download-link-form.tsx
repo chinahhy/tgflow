@@ -187,7 +187,13 @@ export function DownloadLinkForm({ onQueued }: { onQueued: () => void }) {
         className="space-y-4"
         noValidate
       >
-        <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div
+          className={
+            accounts.length === 1
+              ? "sr-only"
+              : "flex flex-wrap items-center gap-3 text-sm"
+          }
+        >
           {accounts.length > 0 ? (
             <>
               <label htmlFor={accountId} className="text-muted-foreground">
@@ -195,6 +201,7 @@ export function DownloadLinkForm({ onQueued }: { onQueued: () => void }) {
               </label>
               <select
                 id={accountId}
+                tabIndex={accounts.length === 1 ? -1 : 0}
                 value={account?.id ?? ""}
                 onChange={(event) => {
                   setChosenAccount(event.target.value);
@@ -227,14 +234,14 @@ export function DownloadLinkForm({ onQueued }: { onQueued: () => void }) {
             </Button>
           )}
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="link-entry">
           <label htmlFor={linkId} className="sr-only">
             {t("Telegram message link")}
           </label>
           <div className="relative min-w-0">
             <Link2
               aria-hidden="true"
-              className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
             />
             <Input
               id={linkId}
@@ -251,13 +258,13 @@ export function DownloadLinkForm({ onQueued }: { onQueued: () => void }) {
                 clearResult();
               }}
               placeholder={t("Paste a Telegram link")}
-              className="h-[54px] rounded-xl bg-background pl-12 text-base shadow-none md:text-base"
+              className="h-11 border-0 bg-transparent pl-11 text-base shadow-none focus-visible:ring-0 md:text-[15px]"
             />
           </div>
           <Button
             type="submit"
             disabled={Boolean(pending) || accounts.length === 0}
-            className="h-[54px] min-w-[132px] rounded-xl px-6 text-base shadow-none"
+            className="h-10 rounded-lg px-3 shadow-none sm:px-5"
           >
             {pending === "inspect" && (
               <LoaderCircle className="animate-spin" aria-hidden="true" />

@@ -18,6 +18,8 @@ public enum EventEnum {
      */
     AUTO_DOWNLOAD_UPDATE,
 
+    AUTO_WAITING_COUNT,
+
     /**
      * suffix = null <br>
      * body = JSONObject with "telegramId", "chatId", "messageId"

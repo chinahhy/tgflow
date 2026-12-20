@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { StorageLine } from "./storage-line";
 import { useSearchParams } from "next/navigation";
 import { PageHeading } from "@/components/app-shell";
 import AccountSelect from "@/components/account-select";
@@ -18,6 +20,15 @@ export function ChatWorkspace() {
   const params = useSearchParams();
   const accountId = params.get("id");
   const chatId = params.get("chatId");
+  const active = accounts.getAccounts("active");
+  const onlyId = active.length === 1 ? active[0]?.id : undefined;
+  useEffect(() => {
+    if (!accountId && onlyId) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("id", onlyId);
+      window.history.replaceState(null, "", url);
+    }
+  }, [accountId, onlyId]);
   const thread = params.get("messageThreadId");
   const link = params.get("link") ?? undefined;
   return (
@@ -32,6 +43,11 @@ export function ChatWorkspace() {
         <ChatSelect disabled={!accountId} />
         {chatId && !thread && <AutomationDialog />}
       </div>
+      {chatId && (
+        <div className="mb-4">
+          <StorageLine chat={chatId} />
+        </div>
+      )}
       {accountId && (chatId || link) ? (
         <Files
           accountId={accountId}
@@ -40,9 +56,15 @@ export function ChatWorkspace() {
           link={link}
         />
       ) : (
-        <p className="border-y py-8 text-center text-sm text-muted-foreground">
-          {t("Select a chat to view files")}
-        </p>
+        <div className="border-t py-14 text-center text-sm text-muted-foreground">
+          {!accounts.isLoading && !active.length ? (
+            <Link className="text-primary" href="/accounts">
+              {t("Go to account management")}
+            </Link>
+          ) : (
+            t("Select a chat to view files")
+          )}
+        </div>
       )}
     </div>
   );

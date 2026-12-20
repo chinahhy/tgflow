@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
 import { type FormEvent, type ReactNode, useState } from "react";
-import Image from "next/image";
+import { Send } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { translateError } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -73,20 +73,23 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-muted/30 px-4">
-      <Card className="w-full max-w-md">
+    <main className="grid min-h-dvh place-items-center bg-muted px-4 py-6">
+      <Card className="w-full max-w-[410px] rounded-2xl border-border/70 sm:px-3 sm:pb-3">
         <CardHeader>
           <div className="flex justify-end">
             <LanguageSwitcher />
           </div>
           <div className="flex justify-center pb-2">
-            <Image
-              src="/favicon.svg"
-              alt={t("Telegram Files logo")}
-              width={72}
-              height={72}
-              priority
-            />
+            <div className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
+              <span
+                role="img"
+                aria-label={t("Telegram Files logo")}
+                className="brand-mark"
+              >
+                <Send />
+              </span>
+              TGFlow
+            </div>
           </div>
           <CardTitle className="text-center">
             {bootstrapMode

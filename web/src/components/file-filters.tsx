@@ -698,7 +698,7 @@ export default function FileFilters({
   const floatingTrigger = isMobile && !inlineTrigger;
   const filterCount = Object.entries(filters).filter(([key, value]) => {
     if (
-      (inlineTrigger && key === "downloadStatus") ||
+      ((inlineTrigger || pathname === "/files") && key === "downloadStatus") ||
       (key === "type" && value === "all")
     )
       return false;
@@ -876,7 +876,7 @@ export default function FileFilters({
       <DrawerTrigger
         render={
           <Button
-            variant={inlineTrigger ? "ghost" : "outline"}
+            variant="outline"
             className={cn(
               "relative touch-none select-none gap-2",
               floatingTrigger
@@ -885,7 +885,7 @@ export default function FileFilters({
                     isDraggingBtn &&
                       "scale-110 shadow-2xl ring-4 ring-primary/40",
                     !btnPos &&
-                      "bottom-[max(1rem,env(safe-area-inset-bottom))] right-4",
+                      "bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4",
                   )
                 : "",
             )}
@@ -902,7 +902,7 @@ export default function FileFilters({
             onTouchMove={floatingTrigger ? handleTouchMove : undefined}
             onTouchEnd={floatingTrigger ? handleTouchEnd : undefined}
             onClick={handleTriggerClick}
-            aria-label={floatingTrigger ? t("Open filters") : undefined}
+            aria-label={floatingTrigger ? t("Open filters") : t("Filters")}
           >
             <Filter />
             {!floatingTrigger && t("Filters")}
@@ -953,33 +953,14 @@ export default function FileFilters({
                   />
                 </div>
               )}
-              {noAccountSpecified && (
-                <div className="flex items-center space-x-2">
-                  <Label
-                    htmlFor="seedOnly"
-                    className="cursor-pointer text-zinc-500"
-                  >
-                    {t("Seed only")}
-                  </Label>
-                  <Switch
-                    id="seedOnly"
-                    checked={localFilters.seedOnly}
-                    onCheckedChange={(checked) => {
-                      setLocalFilters((prev) => ({
-                        ...prev,
-                        seedOnly: checked,
-                        type: checked ? "all" : prev.type,
-                      }));
-                    }}
-                  />
-                </div>
-              )}
             </div>
           </DrawerTitle>
           <DrawerDescription className="mb-3">
-            {t(
-              "Default search by Telegram Client, you can choose offline to search by local database.",
-            )}
+            {noAccountSpecified
+              ? t("Search by name or caption in local records.")
+              : t(
+                  "Default search by Telegram Client, you can choose offline to search by local database.",
+                )}
           </DrawerDescription>
 
           <div className="space-y-4 p-0.5">
@@ -1031,7 +1012,7 @@ export default function FileFilters({
               offline={localFilters.offline}
               telegramId={telegramId}
               chatId={chatId}
-              type={filters.type}
+              type={localFilters.type}
               seedOnly={localFilters.seedOnly}
               onChange={handleTypeChange}
             />
@@ -1076,7 +1057,7 @@ export default function FileFilters({
             {localFilters.offline && (
               <>
                 <FileStatusFilter
-                  downloadLocked={pathname === "/files"}
+                  downloadLocked={inlineTrigger || pathname === "/files"}
                   downloadStatus={localFilters.downloadStatus}
                   transferStatus={localFilters.transferStatus}
                   onChange={handleStatusChange}

@@ -24,11 +24,11 @@ test("sharing stays absent with old enabled settings and cache, including its di
   await page.goto("/");
   await expect(page).toHaveTitle("TGFlow");
   await expect(
-    page.getByRole("heading", { name: "下载", exact: true }),
+    page.getByRole("heading", { name: "下载中心", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "主导航" }).getByRole("link"),
-  ).toHaveCount(5);
+  ).toHaveCount(6);
   await expect(page.locator('a[href="/share"]')).toHaveCount(0);
   await page
     .getByRole("navigation")
@@ -57,7 +57,7 @@ test("sharing stays absent with old enabled settings and cache, including its di
       .getByRole("dialog")
       .getByRole("navigation", { name: "主导航" })
       .getByRole("link"),
-  ).toHaveCount(5);
+  ).toHaveCount(6);
   await expect(page.locator('a[href="/share"]')).toHaveCount(0);
   if (process.env.TGFLOW_SCREENSHOT_DIR)
     await page.screenshot({
@@ -111,12 +111,12 @@ test("desktop routes, collapse, recorded failures and task control use live API 
   await page.setViewportSize({ width: 1505, height: 1045 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "下载", exact: true }),
+    page.getByRole("heading", { name: "下载中心", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("磁盘空间不足", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "主导航" }).getByRole("link"),
-  ).toHaveCount(5);
+  ).toHaveCount(6);
   await page.getByRole("button", { name: "折叠侧栏", exact: true }).click();
   await expect(page.getByRole("button", { name: "展开侧栏" })).toBeVisible();
   await page.reload();
@@ -143,7 +143,7 @@ test("desktop routes, collapse, recorded failures and task control use live API 
     .toBe(true);
   await page
     .getByRole("navigation")
-    .getByRole("link", { name: "下载", exact: true })
+    .getByRole("link", { name: "下载中心", exact: true })
     .click();
   await page.getByRole("tab", { name: "下载失败", exact: true }).click();
   await expect(page).toHaveURL(/downloadStatus=error/);
@@ -240,7 +240,7 @@ test("online size and format filters survive refresh and mobile navigation works
   await page.getByRole("button", { name: "打开导航" }).click();
   await page
     .getByRole("dialog")
-    .getByRole("link", { name: "自动化", exact: true })
+    .getByRole("link", { name: "群组订阅", exact: true })
     .click();
   await page.getByRole("tab", { name: "配置指南", exact: true }).click();
   await expect(
@@ -269,9 +269,9 @@ test("Telegram link downloads selected attachments directly from the home queue"
   await page.goto("/");
   await expect(page.getByLabel("使用账号")).toHaveValue("1");
   const queue = page.getByRole("region", { name: "下载队列" });
-  await expect(queue.getByRole("button", { name: /云海雪山.mp4/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    queue.getByRole("button", { name: /^云海雪山\.mp4/ }),
+  ).toHaveCount(0);
   await expect(
     queue.getByRole("button", { name: "筛选", exact: true }),
   ).toBeVisible();
@@ -298,11 +298,11 @@ test("Telegram link downloads selected attachments directly from the home queue"
 
   await expect(page.getByText("已将 1 个文件加入下载队列")).toBeVisible();
   await expect(
-    queue.getByRole("button", { name: /海岸短片.mp4/ }),
+    queue.getByRole("button", { name: /^海岸短片\.mp4/ }),
   ).toBeVisible();
-  await expect(queue.getByRole("button", { name: /拍摄笔记.pdf/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    queue.getByRole("button", { name: /^拍摄笔记\.pdf/ }),
+  ).toHaveCount(0);
   expect(
     api.writes.filter((write) => write.path.endsWith("/file/start-download")),
   ).toEqual([

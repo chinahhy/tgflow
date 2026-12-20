@@ -50,6 +50,7 @@ export const TelegramAccountProvider: React.FC<
     (key, { arg }: { arg: { accountId: string | undefined } }) => {
       return POST(`${key}?telegramId=${arg.accountId}`);
     },
+    { throwOnError: false },
   );
 
   useEffect(() => {

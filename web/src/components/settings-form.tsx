@@ -1,5 +1,5 @@
 "use client";
-import { t } from "@/lib/i18n";
+import { t, translateError } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
 import {
@@ -24,7 +24,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import TimeRangeSelector from "@/components/ui/time-range-selector";
 import { Switch } from "@/components/ui/switch";
-import { type SettingKey } from "@/lib/types";
+import { type SettingKey, type Settings } from "@/lib/types";
 import { Slider } from "@/components/ui/slider";
 import { TagsInput } from "@/components/ui/tags-input";
 import { split } from "lodash";
@@ -97,11 +97,43 @@ function SettingRow({
   );
 }
 
+function timeWindow(value?: string) {
+  try {
+    const period = JSON.parse(value || "{}") as {
+      startTime?: string;
+      endTime?: string;
+    };
+    const valid = (time?: string) =>
+      typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+    if (valid(period?.startTime) && valid(period?.endTime))
+      return { startTime: period.startTime!, endTime: period.endTime! };
+  } catch {
+    /* Preserve malformed server values until the user edits this setting. */
+  }
+  return { startTime: "00:00", endTime: "00:00" };
+}
+
 export default function SettingsForm({
   inline = false,
 }: { inline?: boolean } = {}) {
   useLocale();
-  const { settings, setSetting, updateSettings } = useSettings();
+  const { settings: saved, updateSettings, isLoading } = useSettings();
+  const [draft, setDraft] = React.useState<Partial<Settings>>({});
+  const [revision, resetForm] = React.useReducer((value) => value + 1, 0);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const settings = { ...saved, ...draft };
+  const dirty = Object.keys(draft).length > 0;
+  function setSetting(key: SettingKey, value: string) {
+    setError("");
+    setDraft((previous) => {
+      const next = { ...previous, [key]: value };
+      if (saved?.[key] === value) delete next[key];
+      return next;
+    });
+  }
+  if (!saved)
+    return <p>{isLoading ? t("Loading...") : t("Unable to load this page")}</p>;
 
   const avgSpeedIntervalOptions = [
     { value: "60", label: t("1 minute") },
@@ -122,14 +154,28 @@ export default function SettingsForm({
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    await updateSettings();
+    if (saving || !dirty) return;
+    setSaving(true);
+    setError("");
+    try {
+      await updateSettings(draft);
+      setDraft({});
+    } catch (reason) {
+      setError(
+        translateError(
+          reason instanceof Error ? reason.message : String(reason),
+        ),
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSwitchChange = (
     key: SettingKey,
     event?: React.MouseEvent<HTMLDivElement>,
   ) => {
-    if (event && event.target instanceof HTMLInputElement) return;
+    if (event && (event.target as HTMLElement).closest("button,input")) return;
     event?.stopPropagation();
     void setSetting(key, String(!(settings?.[key] === "true")));
   };
@@ -138,37 +184,80 @@ export default function SettingsForm({
     <form
       onSubmit={handleSave}
       className={
-        inline ? "flex flex-col" : "flex h-full flex-col overflow-hidden"
+        inline
+          ? "settings-form flex max-w-5xl flex-col"
+          : "flex h-full flex-col overflow-hidden"
       }
     >
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto pr-1">
+      <fieldset
+        disabled={saving}
+        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1"
+      >
         <SettingsSection
-          icon={Moon}
-          title={t("TDLib sleep")}
-          description={t(
-            "Close idle Telegram clients to stop background disk activity",
-          )}
+          icon={DownloadCloud}
+          title={t("Auto Download")}
+          description={t("Limits and timing for automatic downloads")}
         >
+          <SettingRow
+            label={t("Auto load thumbnails")}
+            description={t(
+              "Download lightweight preview thumbnails while browsing files.",
+            )}
+            onClick={(event) => handleSwitchChange("thumbnailAutoLoad", event)}
+          >
+            <Switch
+              id="thumbnail-auto-load"
+              aria-label={t("Auto load thumbnails")}
+              checked={settings?.thumbnailAutoLoad === "true"}
+              onCheckedChange={() => handleSwitchChange("thumbnailAutoLoad")}
+            />
+          </SettingRow>
+
+          <div className="px-0 py-2">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="limit">{t("Limit per account")}</Label>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("Maximum concurrent automatic downloads per account.")}
+                </p>
+              </div>
+              <span className="text-muted-foreground">
+                {settings?.autoDownloadLimit ?? 5} / 10
+              </span>
+            </div>
+            <Slider
+              aria-label={t("Limit per account")}
+              value={[Number(settings?.autoDownloadLimit ?? 5)]}
+              onValueChange={(v) => {
+                void setSetting("autoDownloadLimit", String(v[0]));
+              }}
+              min={1}
+              max={10}
+              step={1}
+              className="mt-4 w-full"
+            />
+          </div>
+
           <div className="grid gap-4 px-0 py-2 md:grid-cols-[1fr_220px] md:items-center">
             <div>
-              <Label htmlFor="tdlib-idle-timeout">{t("Sleep after")}</Label>
+              <Label htmlFor="avg-speed-interval">
+                {t("Average speed interval")}
+              </Label>
               <p className="mt-1 text-sm text-muted-foreground">
                 {t(
-                  "TDLib restarts automatically when the account is opened. Accounts with auto download or auto preload enabled never sleep.",
+                  "Longer intervals smooth the chart, but may consume more memory.",
                 )}
               </p>
             </div>
             <Select
-              value={String(settings?.tdlibIdleTimeoutMinutes ?? "0")}
-              onValueChange={(value) =>
-                void setSetting("tdlibIdleTimeoutMinutes", value)
-              }
+              value={String(settings?.avgSpeedInterval)}
+              onValueChange={(v) => void setSetting("avgSpeedInterval", v)}
             >
-              <SelectTrigger id="tdlib-idle-timeout">
-                <SelectValue placeholder={t("Select idle timeout")} />
+              <SelectTrigger id="avg-speed-interval">
+                <SelectValue placeholder={t("Select Avg Speed Interval")} />
               </SelectTrigger>
               <SelectContent>
-                {tdlibIdleTimeoutOptions.map((option) => (
+                {avgSpeedIntervalOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>
@@ -176,8 +265,34 @@ export default function SettingsForm({
               </SelectContent>
             </Select>
           </div>
-        </SettingsSection>
 
+          <div className="flex flex-col gap-3 px-0 py-2">
+            <Label htmlFor="time-limited">{t("Time Limited")}</Label>
+            <TimeRangeSelector
+              startRequired={true}
+              endRequired={true}
+              includeSeconds={false}
+              key={revision + ":" + (saved.autoDownloadTimeLimited ?? "")}
+              timeRange={timeWindow(settings.autoDownloadTimeLimited)}
+              onTimeRangeChange={(
+                startTime: string | null,
+                endTime: string | null,
+              ) => {
+                void setSetting(
+                  "autoDownloadTimeLimited",
+                  JSON.stringify({
+                    startTime: startTime ?? "00:00",
+                    endTime: endTime ?? "00:00",
+                  }),
+                );
+              }}
+              className="max-w-md"
+            />
+            <p className="text-sm text-muted-foreground">
+              {t("Set both values to 00:00 to disable the time window.")}
+            </p>
+          </div>
+        </SettingsSection>
         <SettingsSection
           icon={Gauge}
           title={t("Display")}
@@ -227,12 +342,12 @@ export default function SettingsForm({
           >
             <Switch
               id="unique-only"
+              aria-label={t("Unique only")}
               checked={settings?.uniqueOnly === "true"}
               onCheckedChange={() => handleSwitchChange("uniqueOnly")}
             />
           </SettingRow>
         </SettingsSection>
-
         <SettingsSection
           icon={EyeOff}
           title={t("Privacy")}
@@ -247,6 +362,7 @@ export default function SettingsForm({
           >
             <Switch
               id="always-hide"
+              aria-label={t("Always hide")}
               checked={settings?.alwaysHide === "true"}
               onCheckedChange={() => handleSwitchChange("alwaysHide")}
             />
@@ -264,6 +380,7 @@ export default function SettingsForm({
             >
               <Switch
                 id="show-sensitive-content"
+                aria-label={t("Show sensitive content")}
                 checked={settings?.showSensitiveContent === "true"}
                 onCheckedChange={() =>
                   handleSwitchChange("showSensitiveContent")
@@ -272,109 +389,6 @@ export default function SettingsForm({
             </SettingRow>
           )}
         </SettingsSection>
-
-        <SettingsSection
-          icon={DownloadCloud}
-          title={t("Auto Download")}
-          description={t("Limits and timing for automatic downloads")}
-        >
-          <SettingRow
-            label={t("Auto load thumbnails")}
-            description={t(
-              "Download lightweight preview thumbnails while browsing files.",
-            )}
-            onClick={(event) => handleSwitchChange("thumbnailAutoLoad", event)}
-          >
-            <Switch
-              id="thumbnail-auto-load"
-              checked={settings?.thumbnailAutoLoad === "true"}
-              onCheckedChange={() => handleSwitchChange("thumbnailAutoLoad")}
-            />
-          </SettingRow>
-
-          <div className="px-0 py-2">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor="limit">{t("Limit per account")}</Label>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t("Maximum concurrent automatic downloads per account.")}
-                </p>
-              </div>
-              <span className="text-muted-foreground">
-                {settings?.autoDownloadLimit ?? 5} / 10
-              </span>
-            </div>
-            <Slider
-              value={[Number(settings?.autoDownloadLimit ?? 5)]}
-              onValueChange={(v) => {
-                void setSetting("autoDownloadLimit", String(v[0]));
-              }}
-              min={1}
-              max={10}
-              step={1}
-              className="mt-4 w-full"
-            />
-          </div>
-
-          <div className="grid gap-4 px-0 py-2 md:grid-cols-[1fr_220px] md:items-center">
-            <div>
-              <Label htmlFor="avg-speed-interval">
-                {t("Average speed interval")}
-              </Label>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t(
-                  "Longer intervals smooth the chart, but may consume more memory.",
-                )}
-              </p>
-            </div>
-            <Select
-              value={String(settings?.avgSpeedInterval)}
-              onValueChange={(v) => void setSetting("avgSpeedInterval", v)}
-            >
-              <SelectTrigger id="avg-speed-interval">
-                <SelectValue placeholder={t("Select Avg Speed Interval")} />
-              </SelectTrigger>
-              <SelectContent>
-                {avgSpeedIntervalOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-3 px-0 py-2">
-            <Label htmlFor="time-limited">{t("Time Limited")}</Label>
-            <TimeRangeSelector
-              startRequired={true}
-              endRequired={true}
-              includeSeconds={false}
-              timeRange={
-                settings?.autoDownloadTimeLimited
-                  ? JSON.parse(settings.autoDownloadTimeLimited)
-                  : { startTime: "00:00", endTime: "00:00" }
-              }
-              onTimeRangeChange={(
-                startTime: string | null,
-                endTime: string | null,
-              ) => {
-                void setSetting(
-                  "autoDownloadTimeLimited",
-                  JSON.stringify({
-                    startTime: startTime ?? "00:00",
-                    endTime: endTime ?? "00:00",
-                  }),
-                );
-              }}
-              className="max-w-md"
-            />
-            <p className="text-sm text-muted-foreground">
-              {t("Set both values to 00:00 to disable the time window.")}
-            </p>
-          </div>
-        </SettingsSection>
-
         <SettingsSection
           icon={Tags}
           title={t("Tags")}
@@ -392,8 +406,67 @@ export default function SettingsForm({
             />
           </div>
         </SettingsSection>
-      </div>
-      <DialogFooter className="mt-3 gap-2 border-t bg-background pt-3">
+        <details className="border-t py-4">
+          <summary className="mb-4 cursor-pointer font-medium">
+            {t("Advanced")}
+          </summary>{" "}
+          <SettingsSection
+            icon={Moon}
+            title={t("TDLib sleep")}
+            description={t(
+              "Close idle Telegram clients to stop background disk activity",
+            )}
+          >
+            <div className="grid gap-4 px-0 py-2 md:grid-cols-[1fr_220px] md:items-center">
+              <div>
+                <Label htmlFor="tdlib-idle-timeout">{t("Sleep after")}</Label>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t(
+                    "TDLib restarts automatically when the account is opened. Accounts with auto download or auto preload enabled never sleep.",
+                  )}
+                </p>
+              </div>
+              <Select
+                value={String(settings?.tdlibIdleTimeoutMinutes ?? "0")}
+                onValueChange={(value) =>
+                  void setSetting("tdlibIdleTimeoutMinutes", value)
+                }
+              >
+                <SelectTrigger id="tdlib-idle-timeout">
+                  <SelectValue placeholder={t("Select idle timeout")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {tdlibIdleTimeoutOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </SettingsSection>
+        </details>{" "}
+      </fieldset>
+      <DialogFooter className="save-settings gap-2 border-t bg-background py-3">
+        {error && (
+          <p role="alert" className="break-all text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {inline && dirty && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={saving}
+            onClick={() => {
+              setDraft({});
+              resetForm();
+              setError("");
+            }}
+          >
+            {t("Discard changes")}
+          </Button>
+        )}
         {!inline && (
           <DialogClose asChild>
             <Button
@@ -405,8 +478,12 @@ export default function SettingsForm({
             </Button>
           </DialogClose>
         )}
-        <Button className="w-full md:w-auto" type="submit">
-          {t("Save settings")}
+        <Button
+          className="w-full md:w-auto"
+          disabled={!dirty || saving}
+          type="submit"
+        >
+          {saving ? t("Saving...") : t("Save settings")}
         </Button>
       </DialogFooter>
     </form>

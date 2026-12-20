@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ChevronDown, Copy, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { PageHeading } from "@/components/app-shell";
+import { StorageLine } from "@/components/storage-line";
 import SettingsForm from "@/components/settings-form";
 import FileStatistics from "@/components/file-statistics";
 import Proxys from "@/components/proxys";
@@ -111,11 +112,16 @@ export default function SettingsPage() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <TabsContent value="general">
+        <TabsContent
+          value="general"
+          forceMount
+          className="data-[state=inactive]:hidden"
+        >
           <SettingsForm inline />
         </TabsContent>
         <TabsContent value="storage">
           <section className="max-w-4xl space-y-4">
+            <StorageLine />
             {storage.error ? (
               <p role="alert">{translateError(storage.error.message)}</p>
             ) : (

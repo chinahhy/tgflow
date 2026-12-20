@@ -28,6 +28,7 @@ import { formatDistanceToNow } from "@/lib/i18n-date";
 import { Button } from "@/components/ui/button";
 import { MobileFileControl } from "@/components/file-control";
 import React from "react";
+import { FilePath } from "../transfer-list";
 import FileImage from "../file-image";
 import {
   Accordion,
@@ -54,19 +55,21 @@ export default function FileInfo({
         <DrawerHeader className="text-center">
           <div className="flex flex-col items-center justify-center gap-1">
             <FileImage file={file} className="" isGalleryLayout />
-            <span className="max-w-64 truncate">{file.fileName}</span>
+            <span className="break-all px-2 text-sm font-medium">
+              {file.fileName}
+            </span>
+            {file.downloadStatus === "completed" && file.localPath && (
+              <FilePath path={file.localPath} />
+            )}
           </div>
           <div className="py-1">
             <FileStatus file={file} />
           </div>
           {file.caption && (
             <SpoiledWrapper hasSensitiveContent={file.hasSensitiveContent}>
-              <DrawerDescription
-                className="mx-auto mt-2 max-w-md break-words text-start"
-                dangerouslySetInnerHTML={{
-                  __html: file.caption.replaceAll("\n", "<br />"),
-                }}
-              ></DrawerDescription>
+              <DrawerDescription className="mx-auto mt-2 max-w-md whitespace-pre-wrap break-words text-start">
+                {file.caption}
+              </DrawerDescription>
             </SpoiledWrapper>
           )}
           {downloadProgress > 0 && downloadProgress !== 100 && (

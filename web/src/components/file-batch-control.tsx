@@ -1,4 +1,5 @@
 "use client";
+import { fileIdentity } from "@/lib/file-identity";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
@@ -48,8 +49,8 @@ function seedFileMapper(file: TelegramFile): Record<string, unknown> | null {
 }
 
 interface FileBatchControlProps {
-  selectedFiles: Set<number>;
-  setSelectedFiles: (files: Set<number>) => void;
+  selectedFiles: Set<string>;
+  setSelectedFiles: (files: Set<string>) => void;
   files: TelegramFile[];
   updateField?: (
     uniqueId: string,
@@ -64,9 +65,9 @@ export default function FileBatchControl({
   updateField,
 }: FileBatchControlProps) {
   useLocale();
-  const selectedFileObjects = Array.from(selectedFiles)
-    .map((id) => files.find((f) => f.id === id))
-    .filter(Boolean) as TelegramFile[];
+  const selectedFileObjects = files.filter((file) =>
+    selectedFiles.has(fileIdentity(file)),
+  );
 
   // Calculate counts for different file states
   const downloadableCounts = selectedFileObjects.filter(
@@ -281,8 +282,8 @@ interface ControlButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   filter: (file: TelegramFile) => boolean;
   validCount: number;
   showConfirm: boolean;
-  selectedFiles: Set<number>;
-  setSelectedFiles: (files: Set<number>) => void;
+  selectedFiles: Set<string>;
+  setSelectedFiles: (files: Set<string>) => void;
   files: TelegramFile[];
   fileMapper?: (file: TelegramFile) => Record<string, unknown> | null;
 }
@@ -305,9 +306,9 @@ function ControlButton({
   useLocale();
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
-  const selectedFileObjects = Array.from(selectedFiles)
-    .map((id) => files.find((f) => f.id === id))
-    .filter(Boolean) as TelegramFile[];
+  const selectedFileObjects = files.filter((file) =>
+    selectedFiles.has(fileIdentity(file)),
+  );
 
   // Calculate valid and invalid files based on the filter
   const validFiles = selectedFileObjects.filter(filter);
@@ -531,7 +532,7 @@ function BatchShareButton({
   setSelectedFiles,
 }: {
   sharableFiles: TelegramFile[];
-  setSelectedFiles: (files: Set<number>) => void;
+  setSelectedFiles: (files: Set<string>) => void;
 }) {
   useLocale();
   const [confirmOpen, setConfirmOpen] = useState(false);

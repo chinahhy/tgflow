@@ -1,4 +1,5 @@
 "use client";
+import { fileIdentity } from "@/lib/file-identity";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
@@ -20,11 +21,17 @@ interface FileListProps {
   accountId: string;
   chatId: string;
   link?: string;
+  messageThreadId?: number;
 }
 
-export default function FileList({ accountId, chatId, link }: FileListProps) {
+export default function FileList({
+  accountId,
+  chatId,
+  link,
+  messageThreadId,
+}: FileListProps) {
   useLocale();
-  const useFilesProps = useFiles(accountId, chatId, undefined, link);
+  const useFilesProps = useFiles(accountId, chatId, messageThreadId, link);
   const [currentViewFile, setCurrentViewFile] = useState<
     TelegramFile | undefined
   >();
@@ -68,7 +75,7 @@ export default function FileList({ accountId, chatId, link }: FileListProps) {
     count: hasMore ? files.length + 1 : files.length,
     getItemKey: (index) => {
       const file = files[index];
-      return file ? `${file.id}-${file.uniqueId}-${index}` : `loader-${index}`;
+      return file ? fileIdentity(file) : `loader-${index}`;
     },
     estimateSize: (index) => {
       const file = files[index];
@@ -106,8 +113,7 @@ export default function FileList({ accountId, chatId, link }: FileListProps) {
       return;
     }
     const index = files.findIndex(
-      (f) =>
-        f.id === currentViewFile.id || f.uniqueId === currentViewFile.uniqueId,
+      (f) => fileIdentity(f) === fileIdentity(currentViewFile),
     );
     if (index === -1) {
       // 只有在drawer关闭时才清除currentViewFile，避免下载完成时意外关闭

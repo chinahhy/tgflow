@@ -24,8 +24,8 @@ export const SWRProvider = ({ children }: { children: React.ReactNode }) => {
             const responseText = err.responseText;
             if (/<\/?[a-z][\s\S]*>/i.test(responseText)) {
               isHtml = true;
-              message = (
-                <div dangerouslySetInnerHTML={{ __html: responseText }}></div>
+              message = t(
+                "The server returned a web page. Check the API connection and retry.",
               );
             } else {
               message = translateError(responseText);
@@ -36,7 +36,7 @@ export const SWRProvider = ({ children }: { children: React.ReactNode }) => {
 
           const displayKey = key.startsWith("http")
             ? new URL(key).pathname
-            : key;
+            : key.split("?")[0];
 
           toast({
             variant: "error",

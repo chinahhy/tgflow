@@ -85,7 +85,7 @@ function AutomationToggleSection({
 }>) {
   useLocale();
   return (
-    <section className="rounded-lg border bg-card p-4 shadow-sm">
+    <section className="border-t bg-card py-4">
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 gap-3">
           <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -132,6 +132,47 @@ export default function AutomationForm({
   return (
     <div className="flex flex-col gap-4">
       <AutomationToggleSection
+        id="enable-auto-download"
+        title={t("Enable Auto Download")}
+        description={t(
+          "Automatically download files that match the configured rules.",
+        )}
+        checked={auto.download.enabled}
+        icon={<Download />}
+        onCheckedChange={(checked) => {
+          onChange({
+            ...auto,
+            download: {
+              ...auto.download,
+              enabled: checked,
+            },
+          });
+        }}
+      >
+        {auto.download.enabled && (
+          <>
+            <AutomationFileRules
+              value={auto.download.rule}
+              onChange={(rule) =>
+                onChange({ ...auto, download: { ...auto.download, rule } })
+              }
+            />
+            <DownloadRule
+              value={auto.download.rule}
+              onChange={(value) => {
+                onChange({
+                  ...auto,
+                  download: {
+                    ...auto.download,
+                    rule: value,
+                  },
+                });
+              }}
+            />
+          </>
+        )}
+      </AutomationToggleSection>
+      <AutomationToggleSection
         id="enable-preload"
         title={t("Enable Preload")}
         description={t(
@@ -155,63 +196,6 @@ export default function AutomationForm({
               {t("All files will be loaded into the index but not downloaded.")}
             </HintLine>
           </HintPanel>
-        )}
-      </AutomationToggleSection>
-      <AutomationToggleSection
-        id="enable-auto-download"
-        title={t("Enable Auto Download")}
-        description={t(
-          "Automatically download files that match the configured rules.",
-        )}
-        checked={auto.download.enabled}
-        icon={<Download />}
-        onCheckedChange={(checked) => {
-          onChange({
-            ...auto,
-            download: {
-              ...auto.download,
-              enabled: checked,
-            },
-          });
-        }}
-      >
-        {auto.download.enabled && (
-          <>
-            <HintPanel>
-              <HintLine>
-                {t("Matched files will be downloaded automatically.")}
-              </HintLine>
-              <HintLine>
-                {t(
-                  "If download history is enabled, historical messages are handled before new incoming files.",
-                )}
-              </HintLine>
-              <HintLine>
-                {t("Download order:")}
-                <Badge variant="secondary" className="ml-1 font-normal">
-                  {t("Photo -> Video -> Audio -> File")}
-                </Badge>
-              </HintLine>
-            </HintPanel>
-            <AutomationFileRules
-              value={auto.download.rule}
-              onChange={(rule) =>
-                onChange({ ...auto, download: { ...auto.download, rule } })
-              }
-            />
-            <DownloadRule
-              value={auto.download.rule}
-              onChange={(value) => {
-                onChange({
-                  ...auto,
-                  download: {
-                    ...auto.download,
-                    rule: value,
-                  },
-                });
-              }}
-            />
-          </>
         )}
       </AutomationToggleSection>
       <AutomationToggleSection
@@ -302,133 +286,139 @@ function DownloadRule({ value, onChange }: DownloadRuleProps) {
   };
 
   return (
-    <Accordion type="single" collapsible className="rounded-lg border bg-card">
-      <AccordionItem value="advanced" className="border-none px-4">
-        <AccordionTrigger className="hover:no-underline">
-          {t("Advanced")}
-        </AccordionTrigger>
-        <AccordionContent>
-          <div className="flex flex-col gap-4 rounded-md border bg-muted/20 p-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="query-keyword">{t("Query Keyword")}</Label>
-              <Input
-                id="query-keyword"
-                type="text"
-                className="w-full"
-                placeholder={t("Enter a keyword to filter files")}
-                value={value.query}
-                onChange={handleQueryChange}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="filter-expr">
-                {t("Filter Expression")}
-                <Link
-                  href="https://github.com/jarvis2f/telegram-files/blob/main/misc/filter-expression-guide.md"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
+    <>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="fileTypes">{t("Filter File Types")}</Label>
+        <Select onValueChange={handleFileTypeSelect}>
+          <SelectTrigger id="fileTypes">
+            <SelectValue placeholder={t("Select File Types")} />
+          </SelectTrigger>
+          <SelectContent>
+            {["photo", "video", "audio", "file"].map((type) => (
+              <SelectItem key={type} value={type}>
+                {t(type)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex min-h-8 flex-wrap gap-2">
+          {value.fileTypes.length > 0 ? (
+            value.fileTypes.map((type) => (
+              <Badge
+                key={type}
+                className="flex items-center gap-1 px-2 py-1 capitalize"
+                variant="secondary"
+              >
+                {t(type)}
+                <button
+                  type="button"
+                  aria-label={t("Remove {type}", { type: t(type) })}
+                  className="rounded-sm text-muted-foreground transition hover:text-foreground"
+                  onClick={() => removeFileType(type)}
                 >
-                  {t("Learn more")}
-                  <ExternalLink className="size-3" />
-                </Link>
-              </Label>
-              <Textarea
-                id="filter-expr"
-                className="min-h-24 w-full"
-                placeholder={t(
-                  "Enter a filter expression (e.g., str:contains(content.text.text, 'Hello') and id > 1000)",
-                )}
-                value={value.filterExpr}
-                onChange={handleFilterExprChange}
-              />
-            </div>
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            ))
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              {t("No file types selected")}
+            </span>
+          )}
+        </div>
+      </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="fileTypes">{t("Filter File Types")}</Label>
-              <Select onValueChange={handleFileTypeSelect}>
-                <SelectTrigger id="fileTypes">
-                  <SelectValue placeholder={t("Select File Types")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {["photo", "video", "audio", "file"].map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {t(type)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <div className="flex min-h-8 flex-wrap gap-2">
-                {value.fileTypes.length > 0 ? (
-                  value.fileTypes.map((type) => (
-                    <Badge
-                      key={type}
-                      className="flex items-center gap-1 px-2 py-1 capitalize"
-                      variant="secondary"
-                    >
-                      {t(type)}
-                      <button
-                        type="button"
-                        aria-label={t("Remove {type}", { type: t(type) })}
-                        className="rounded-sm text-muted-foreground transition hover:text-foreground"
-                        onClick={() => removeFileType(type)}
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    {t("No file types selected")}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-md border bg-background p-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="download-history">
-                  {t("Download History")}
-                </Label>
-                <Switch
-                  id="download-history"
-                  checked={value.downloadHistory}
-                  onCheckedChange={(checked) =>
-                    onChange({
-                      ...value,
-                      downloadHistory: checked,
-                    })
-                  }
+      <Accordion
+        type="single"
+        collapsible
+        className="rounded-lg border bg-card"
+      >
+        <AccordionItem value="advanced" className="border-none px-4">
+          <AccordionTrigger className="hover:no-underline">
+            {t("Advanced")}
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="flex flex-col gap-4 rounded-md bg-muted/40 p-3">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="query-keyword">{t("Query Keyword")}</Label>
+                <Input
+                  id="query-keyword"
+                  type="text"
+                  className="w-full"
+                  placeholder={t("Enter a keyword to filter files")}
+                  value={value.query}
+                  onChange={handleQueryChange}
                 />
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t(
-                  "If enabled, all historical files will be downloaded. Otherwise, only new files will be downloaded.",
-                )}
-              </p>
-            </div>
-            <div className="rounded-md border bg-background p-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="download-comment-files">
-                  {t("Download comment files")}
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="filter-expr">
+                  {t("Filter Expression")}
+                  <Link
+                    href="https://github.com/jarvis2f/telegram-files/blob/main/misc/filter-expression-guide.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-2 inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                  >
+                    {t("Learn more")}
+                    <ExternalLink className="size-3" />
+                  </Link>
                 </Label>
-                <Switch
-                  id="download-comment-files"
-                  checked={value.downloadCommentFiles}
-                  onCheckedChange={(checked) =>
-                    onChange({
-                      ...value,
-                      downloadCommentFiles: checked,
-                    })
-                  }
+                <Textarea
+                  id="filter-expr"
+                  className="min-h-24 w-full"
+                  placeholder={t(
+                    "Enter a filter expression (e.g., str:contains(content.text.text, 'Hello') and id > 1000)",
+                  )}
+                  value={value.filterExpr}
+                  onChange={handleFilterExprChange}
                 />
               </div>
+
+              <div className="rounded-md border bg-background p-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="download-history">
+                    {t("Download History")}
+                  </Label>
+                  <Switch
+                    id="download-history"
+                    checked={value.downloadHistory}
+                    onCheckedChange={(checked) =>
+                      onChange({
+                        ...value,
+                        downloadHistory: checked,
+                      })
+                    }
+                  />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t(
+                    "If enabled, all historical files will be downloaded. Otherwise, only new files will be downloaded.",
+                  )}
+                </p>
+              </div>
+              <div className="rounded-md border bg-background p-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="download-comment-files">
+                    {t("Download comment files")}
+                  </Label>
+                  <Switch
+                    id="download-comment-files"
+                    checked={value.downloadCommentFiles}
+                    onCheckedChange={(checked) =>
+                      onChange({
+                        ...value,
+                        downloadCommentFiles: checked,
+                      })
+                    }
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </>
   );
 }
 
@@ -448,125 +438,131 @@ function TransferRule({ value, onChange }: TransferRuleProps) {
   };
 
   return (
-    <Accordion type="single" collapsible className="rounded-lg border bg-card">
-      <AccordionItem value="advanced" className="border-none px-4">
-        <AccordionTrigger className="hover:no-underline">
-          {t("Advanced")}
-        </AccordionTrigger>
-        <AccordionContent>
-          <div className="flex flex-col gap-4 rounded-md border bg-muted/20 p-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="destination">
-                {t("Destination folder for auto transfer")}
-              </Label>
-              <Input
-                id="destination"
-                type="text"
-                className="w-full"
-                placeholder={t("Enter a destination folder")}
-                value={value.destination}
-                onChange={(e) => {
-                  handleTransferRuleChange({ destination: e.target.value });
-                }}
-              />
-            </div>
+    <>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="destination">
+          {t("Destination folder for auto transfer")}
+        </Label>
+        <Input
+          id="destination"
+          type="text"
+          className="w-full"
+          placeholder={t("Enter a destination folder")}
+          value={value.destination}
+          onChange={(e) => {
+            handleTransferRuleChange({ destination: e.target.value });
+          }}
+        />
+      </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="transfer-policy">{t("Transfer Policy")}</Label>
-              <PolicySelect
-                policyType="transfer"
-                value={value.transferPolicy}
-                onChange={(policy) =>
-                  handleTransferRuleChange({
-                    transferPolicy: policy as TransferPolicy,
-                  })
-                }
-              />
-            </div>
-
-            {value.transferPolicy === "GROUP_BY_AI" && (
+      <Accordion
+        type="single"
+        collapsible
+        className="rounded-lg border bg-card"
+      >
+        <AccordionItem value="advanced" className="border-none px-4">
+          <AccordionTrigger className="hover:no-underline">
+            {t("Advanced")}
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="flex flex-col gap-4 rounded-md bg-muted/40 p-3">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="prompt-template">
-                  {t("AI Classification Prompt Template")}
-                </Label>
-                <Textarea
-                  id="prompt-template"
-                  className="min-h-28 w-full"
-                  rows={4}
-                  placeholder={t(
-                    "Enter a prompt template to guide AI classification",
-                  )}
-                  value={value.extra.promptTemplate || ""}
-                  onChange={(e) =>
+                <Label htmlFor="transfer-policy">{t("Transfer Policy")}</Label>
+                <PolicySelect
+                  policyType="transfer"
+                  value={value.transferPolicy}
+                  onChange={(policy) =>
                     handleTransferRuleChange({
-                      extra: {
-                        ...value.extra,
-                        promptTemplate: e.target.value,
-                      },
+                      transferPolicy: policy as TransferPolicy,
                     })
                   }
                 />
               </div>
-            )}
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="duplication-policy">
-                {t("Duplication Policy")}
-              </Label>
-              <PolicySelect
-                policyType="duplication"
-                value={value.duplicationPolicy}
-                onChange={(policy) =>
-                  handleTransferRuleChange({
-                    duplicationPolicy: policy as DuplicationPolicy,
-                  })
-                }
-              />
-            </div>
+              {value.transferPolicy === "GROUP_BY_AI" && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="prompt-template">
+                    {t("AI Classification Prompt Template")}
+                  </Label>
+                  <Textarea
+                    id="prompt-template"
+                    className="min-h-28 w-full"
+                    rows={4}
+                    placeholder={t(
+                      "Enter a prompt template to guide AI classification",
+                    )}
+                    value={value.extra.promptTemplate || ""}
+                    onChange={(e) =>
+                      handleTransferRuleChange({
+                        extra: {
+                          ...value.extra,
+                          promptTemplate: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              )}
 
-            <div className="rounded-md border bg-background p-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="transfer-history">
-                  {t("Transfer History")}
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="duplication-policy">
+                  {t("Duplication Policy")}
                 </Label>
-                <Switch
-                  id="transfer-history"
-                  checked={value.transferHistory}
-                  onCheckedChange={(checked) =>
-                    handleTransferRuleChange({ transferHistory: checked })
+                <PolicySelect
+                  policyType="duplication"
+                  value={value.duplicationPolicy}
+                  onChange={(policy) =>
+                    handleTransferRuleChange({
+                      duplicationPolicy: policy as DuplicationPolicy,
+                    })
                   }
                 />
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t(
-                  "Transfer files that are already downloaded to the specified location.",
-                )}
-              </p>
-            </div>
 
-            <div className="rounded-md border bg-background p-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor={captionNameId}>
-                  {t("Add caption to file name")}
-                </Label>
-                <Switch
-                  id={captionNameId}
-                  checked={value.useCaptionName ?? false}
-                  onCheckedChange={(checked) =>
-                    handleTransferRuleChange({ useCaptionName: checked })
-                  }
-                />
+              <div className="rounded-md border bg-background p-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="transfer-history">
+                    {t("Transfer History")}
+                  </Label>
+                  <Switch
+                    id="transfer-history"
+                    checked={value.transferHistory}
+                    onCheckedChange={(checked) =>
+                      handleTransferRuleChange({ transferHistory: checked })
+                    }
+                  />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t(
+                    "Transfer files that are already downloaded to the specified location.",
+                  )}
+                </p>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t(
-                  "Append the post caption to the transferred file name (e.g. name_caption.jpg). Falls back to the original name when the post has no caption.",
-                )}
-              </p>
+
+              <div className="rounded-md border bg-background p-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor={captionNameId}>
+                    {t("Add caption to file name")}
+                  </Label>
+                  <Switch
+                    id={captionNameId}
+                    checked={value.useCaptionName ?? false}
+                    onCheckedChange={(checked) =>
+                      handleTransferRuleChange({ useCaptionName: checked })
+                    }
+                  />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t(
+                    "Append the post caption to the transferred file name (e.g. name_caption.jpg). Falls back to the original name when the post has no caption.",
+                  )}
+                </p>
+              </div>
             </div>
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </>
   );
 }
 

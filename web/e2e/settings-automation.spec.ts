@@ -385,7 +385,7 @@ test("sidebar controls work when expanded, collapsed and mobile, and theme follo
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "打开导航" }).click();
   const drawer = page.getByRole("dialog");
-  await expect(drawer.getByRole("navigation").getByRole("link")).toHaveCount(5);
+  await expect(drawer.getByRole("navigation").getByRole("link")).toHaveCount(6);
   for (const height of [664, 568, 430]) {
     await page.setViewportSize({ width: 390, height });
     const settings = drawer.getByRole("link", { name: "设置", exact: true });

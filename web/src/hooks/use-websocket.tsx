@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useMemo,
   useEffect,
   useState,
 } from "react";
@@ -21,7 +22,9 @@ import { getWsUrl } from "@/lib/api";
 import { useSearchParams } from "next/navigation";
 import { useSWRConfig } from "swr";
 
+type Listener = (message: WebSocketMessage) => void;
 interface WebsocketContextType {
+  subscribe: (listener: Listener) => () => void;
   sendMessage: (message: WebSocketMessage) => void;
   lastJsonMessage: WebSocketMessage | null;
   connectionStatus: string;
@@ -31,6 +34,13 @@ interface WebsocketContextType {
   telegramConnectionState: string | null;
 }
 
+type SocketFeed = Pick<WebsocketContextType, "subscribe" | "isReady">;
+const FeedContext = createContext<SocketFeed | null>(null);
+export function useSocketFeed() {
+  const value = useContext(FeedContext);
+  if (!value) throw new Error("Missing WebSocketProvider");
+  return value;
+}
 const WebSocketContext = createContext<WebsocketContextType | undefined>(
   undefined,
 );
@@ -43,6 +53,16 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({
   children,
 }) => {
   const wsUrl = getWsUrl();
+  const [listeners] = useState(() => new Set<Listener>());
+  const subscribe = useCallback(
+    (listener: Listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    [listeners],
+  );
   const searchParams = useSearchParams();
   const [isReady, setIsReady] = useState(false);
   const [accountDownloadSpeed, setAccountDownloadSpeed] = useState({
@@ -68,6 +88,18 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({
       {
         // Keep retrying (essentially) forever with exponential backoff capped at 30s, and also
         // retry on error events — so a transient outage recovers on its own instead of giving up.
+        // React can coalesce consecutive frames into one lastJsonMessage.
+        // Deliver every sample to the transfer meter, without opening another socket.
+        onMessage: (event) => {
+          if (!listeners.size) return;
+          let frame: WebSocketMessage;
+          try {
+            frame = JSON.parse(event.data as string) as WebSocketMessage;
+          } catch {
+            return;
+          }
+          if (frame) listeners.forEach((listener) => listener(frame));
+        },
         shouldReconnect: () => true,
         reconnectAttempts: 999,
         reconnectInterval: (attemptNumber) =>
@@ -121,6 +153,7 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({
 
   useEffect(() => {
     setIsReady(readyState === ReadyState.OPEN);
+    if (readyState !== ReadyState.OPEN) setTelegramConnectionState(null);
   }, [readyState]);
 
   useEffect(() => {
@@ -203,20 +236,24 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({
     [isReady, sendMessage],
   );
 
+  const feed = useMemo(() => ({ subscribe, isReady }), [subscribe, isReady]);
   return (
-    <WebSocketContext.Provider
-      value={{
-        sendMessage: sendWebSocketMessage,
-        lastJsonMessage,
-        connectionStatus,
-        isReady,
-        accountDownloadSpeed: debounceSpeed,
-        reconnect,
-        telegramConnectionState,
-      }}
-    >
-      {children}
-    </WebSocketContext.Provider>
+    <FeedContext.Provider value={feed}>
+      <WebSocketContext.Provider
+        value={{
+          subscribe,
+          sendMessage: sendWebSocketMessage,
+          lastJsonMessage,
+          connectionStatus,
+          isReady,
+          accountDownloadSpeed: debounceSpeed,
+          reconnect,
+          telegramConnectionState,
+        }}
+      >
+        {children}
+      </WebSocketContext.Provider>
+    </FeedContext.Provider>
   );
 };
 

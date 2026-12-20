@@ -20,20 +20,14 @@ interface AccountListProps {
 export function AccountList({ accounts, onSelectAccount }: AccountListProps) {
   useLocale();
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid max-w-4xl grid-cols-1 gap-3">
       {accounts.map((account) => (
-        <Card
-          key={account.id}
-          className="group relative cursor-pointer transition-shadow hover:shadow-lg"
-          onClick={(_e) => {
-            onSelectAccount(account.id);
-          }}
-        >
+        <Card key={account.id} className="group relative shadow-none">
           <AccountDeleteDialog
             telegramId={account.id}
-            className="absolute bottom-1 right-1 hidden group-hover:inline-flex"
+            className="absolute right-2 top-3 text-muted-foreground"
           />
-          <CardContent className="p-6">
+          <CardContent className="p-4 pr-14">
             <div className="flex items-start gap-4">
               <Avatar className="h-12 w-12">
                 <AvatarImage
@@ -45,9 +39,20 @@ export function AccountList({ accounts, onSelectAccount }: AccountListProps) {
                 />
                 <AvatarFallback>{account.name[0]}</AvatarFallback>
               </Avatar>
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="font-semibold">{account.name}</h3>
+                  <h3 className="min-w-0 truncate font-semibold">
+                    {account.status === "active" ? (
+                      <button
+                        className="block max-w-full truncate text-primary"
+                        onClick={() => onSelectAccount(account.id)}
+                      >
+                        {account.name}
+                      </button>
+                    ) : (
+                      account.name
+                    )}
+                  </h3>
                   <Badge
                     variant={
                       account.status === "active" && !account.sleeping
@@ -68,14 +73,18 @@ export function AccountList({ accounts, onSelectAccount }: AccountListProps) {
                   </Badge>
                 </div>
                 {account.status === "active" && !account.sleeping && (
-                  <div className="mb-4 flex items-center text-sm text-muted-foreground">
+                  <div className="flex items-center text-sm text-muted-foreground">
                     <PhoneCall className="mr-1 h-3 w-3" />
                     <Spoiler>{account.phoneNumber}</Spoiler>
                   </div>
                 )}
                 {account.status === "inactive" && (
                   <AccountDialog>
-                    <Button variant="outline" size="sm">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onSelectAccount(account.id)}
+                    >
                       {t("Activate")}
                     </Button>
                   </AccountDialog>

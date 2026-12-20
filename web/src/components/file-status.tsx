@@ -3,11 +3,7 @@ import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
 import { type TelegramFile } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
-import React from "react";
 import { cn } from "@/lib/utils";
-import { TooltipWrapper } from "@/components/ui/tooltip";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   CheckCircle2,
   Clock,
@@ -16,7 +12,6 @@ import {
   Pause,
   XCircle,
 } from "lucide-react";
-import useIsMobile from "@/hooks/use-is-mobile";
 
 export const DOWNLOAD_STATUS = {
   idle: {
@@ -77,66 +72,33 @@ export default function FileStatus({
   className?: string;
 }) {
   useLocale();
-  const badgeVariants = {
-    initial: { opacity: 0, scale: 0.9 },
-    animate: {
-      opacity: 1,
-      scale: 1,
-      transition: { type: "spring", stiffness: 300 },
-    },
-    exit: { opacity: 0, scale: 0.9, transition: { duration: 0.2 } },
-  };
-  const isMobile = useIsMobile();
-
+  const transfer =
+    file.downloadStatus === "completed" &&
+    file.transferStatus &&
+    file.transferStatus !== "idle";
+  const status =
+    (transfer
+      ? TRANSFER_STATUS[file.transferStatus!]
+      : DOWNLOAD_STATUS[file.downloadStatus]) ?? DOWNLOAD_STATUS.idle;
+  const Icon = status.icon;
+  const color =
+    status.icon === CheckCircle2
+      ? "text-[hsl(var(--success))]"
+      : status.icon === XCircle
+        ? "text-destructive"
+        : status.icon === Download || status.icon === FolderSync
+          ? "text-primary"
+          : "text-muted-foreground";
   return (
-    <div
-      className={cn("flex items-center justify-center space-x-2", className)}
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap text-xs",
+        color,
+        className,
+      )}
     >
-      <AnimatePresence>
-        {file.transferStatus === "idle" && (
-          <motion.div
-            key="download-status"
-            variants={badgeVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-          >
-            <TooltipWrapper content={t("Download Status")}>
-              <Badge
-                className={cn(
-                  "h-6 text-xs hover:bg-gray-200",
-                  DOWNLOAD_STATUS[file.downloadStatus].className,
-                  isMobile && "shadow-none",
-                )}
-              >
-                {t(DOWNLOAD_STATUS[file.downloadStatus].text)}
-              </Badge>
-            </TooltipWrapper>
-          </motion.div>
-        )}
-        {file.downloadStatus === "completed" &&
-          file.transferStatus &&
-          file.transferStatus !== "idle" && (
-            <motion.div
-              key="transfer-status"
-              variants={badgeVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <TooltipWrapper content={t("Transfer Status")}>
-                <Badge
-                  className={cn(
-                    "h-6 text-xs hover:bg-gray-200",
-                    TRANSFER_STATUS[file.transferStatus].className,
-                  )}
-                >
-                  {t(TRANSFER_STATUS[file.transferStatus].text)}
-                </Badge>
-              </TooltipWrapper>
-            </motion.div>
-          )}
-      </AnimatePresence>
-    </div>
+      <Icon className="size-3.5" aria-hidden="true" />
+      {t(status.text)}
+    </span>
   );
 }

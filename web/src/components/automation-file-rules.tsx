@@ -42,9 +42,7 @@ export function AutomationFileRules({
             type="number"
             min="0"
             step="any"
-            value={
-              value.minSize === undefined ? "" : value.minSize / 1024 / 1024
-            }
+            value={value.minSize == null ? "" : value.minSize / 1024 / 1024}
             onChange={(e) => sizeChange("minSize", e.target.value)}
           />
         </div>
@@ -53,11 +51,9 @@ export function AutomationFileRules({
           <Input
             id="auto-max-size"
             type="number"
-            min={value.minSize === undefined ? 0 : value.minSize / 1024 / 1024}
+            min={value.minSize == null ? 0 : value.minSize / 1024 / 1024}
             step="any"
-            value={
-              value.maxSize === undefined ? "" : value.maxSize / 1024 / 1024
-            }
+            value={value.maxSize == null ? "" : value.maxSize / 1024 / 1024}
             onChange={(e) => sizeChange("maxSize", e.target.value)}
           />
         </div>
@@ -73,7 +69,7 @@ export function AutomationFileRules({
             onChange({
               ...value,
               extensions: extensionsDraft
-                .split(/[,;\s]+/)
+                .split(/[,;，；、\s]+/)
                 .map((v) => v.toLowerCase().replace(/^\./, ""))
                 .filter(Boolean),
             })

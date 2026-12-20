@@ -1,14 +1,13 @@
 "use client";
 import { useLocale } from "@/hooks/use-locale";
 import { t } from "@/lib/i18n";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function AutomationGuide() {
   useLocale();
   const sections = [
     {
       title: "1. Build a searchable index",
-      text: "Open Automations, choose an account and chat, then enable Preload. Leave Auto Download and Transfer off to index file information without downloading attachments.",
+      text: "In Subscriptions, choose an account and a chat. Enable Preload alone to index attachments without downloading their contents.",
     },
     {
       title: "2. Match the files you need",
@@ -20,7 +19,7 @@ export function AutomationGuide() {
     },
     {
       title: "4. Keep storage and names predictable",
-      text: "Files download directly to the configured download volume. Completed files keep their original names in account/chat/message folders. Auto Transfer is optional; its destination must be a writable path mounted inside the container. Leave Add caption to file name off to retain names.",
+      text: "Downloads use the assigned chat folder. Duplicate names get a number. Auto Transfer requires a writable destination mounted inside the container. Leave caption naming off to keep original names.",
     },
     {
       title: "5. Verify a small example",
@@ -30,22 +29,20 @@ export function AutomationGuide() {
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       {sections.map((section) => (
-        <Card key={section.title}>
-          <CardHeader>
-            <CardTitle className="text-base">{t(section.title)}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm leading-7 text-muted-foreground">
+        <section className="border-b pb-5" key={section.title}>
+          <h2 className="mb-2 font-semibold">{t(section.title)}</h2>
+
+          <div className="text-sm leading-7 text-muted-foreground">
             {t(section.text)}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       ))}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t("Advanced filter expression")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 text-sm">
+      <section>
+        <h2 className="mb-2 font-semibold">
+          {t("Advanced filter expression")}
+        </h2>
+
+        <div className="flex flex-col gap-3 text-sm">
           <p>{t("Example: attachments of at least 100 MiB.")}</p>
           <code className="overflow-x-auto rounded-md bg-muted p-3">
             {"f.size() >= 104857600"}
@@ -55,8 +52,8 @@ export function AutomationGuide() {
               "The expression is optional and is combined with the visual rules.",
             )}
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

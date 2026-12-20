@@ -14,6 +14,26 @@ class DownloadStorageTest {
     @TempDir Path temporary;
 
     @Test
+    void storageOverviewOnlyReadsExistingBindingsAndHandlesMissingVolumes() throws Exception {
+        Path downloads = temporary.resolve("downloads");
+        var folders = new ChatFolders(temporary, downloads);
+        assertTrue(HttpVerticle.storageInfo(downloads, folders).getBoolean("storageUnavailable"));
+        assertFalse(Files.exists(downloads));
+        assertFalse(Files.exists(temporary.resolve("chat-folders.json")));
+        Files.createDirectory(downloads);
+        folders.resolve(-1, "摄影");
+        folders.resolve(-2, "摄影");
+        var snapshot = HttpVerticle.storageInfo(downloads, folders);
+        assertTrue(snapshot.getLong("usableBytes") >= 0);
+        assertEquals("摄影 (2)", snapshot.getJsonObject("chatFolders").getString("-2"));
+        assertFalse(Files.exists(downloads.resolve("摄影")));
+        Path index = temporary.resolve("chat-folders.json");
+        Files.writeString(index, "{broken");
+        assertTrue(HttpVerticle.storageInfo(downloads, folders).getBoolean("mappingUnavailable"));
+        assertEquals("{broken", Files.readString(index));
+    }
+
+    @Test
     void separatesAccountStateAndStagingAndPreservesNamesWithoutOverwriting() throws Exception {
         Path state = Files.createDirectories(temporary.resolve("ssd/account"));
         Path downloads = temporary.resolve("hdd/downloads");

@@ -1,328 +1,222 @@
 "use client";
+import { readAutomation } from "@/lib/automation-settings";
+import Link from "next/link";
+import { useState } from "react";
+import { ChevronDown, Radio, RefreshCw, Search } from "lucide-react";
+import useSWR from "swr";
+import prettyBytes from "pretty-bytes";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
-
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+import { useTelegramAccount } from "@/hooks/use-telegram-account";
 import type { AutomationChatOverview } from "@/lib/types";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Download,
-  FolderSync,
-  PackageSearch,
-  Workflow,
-} from "lucide-react";
-import { useRouter } from "next/navigation";
-import useSWR from "swr";
+import { Button } from "./ui/button";
+import { directory, type StorageInfo } from "./storage-line";
 
-const HISTORY_PRELOAD_STATE = 1;
-const HISTORY_DOWNLOAD_STATE = 2;
-const HISTORY_TRANSFER_STATE = 4;
-
-function isStateComplete(state: number, bit: number) {
-  return (state & (1 << bit)) !== 0;
-}
-
-function enabledCount(item: AutomationChatOverview) {
-  return [
-    item.auto.preload.enabled,
-    item.auto.download.enabled,
-    item.auto.transfer.enabled,
-  ].filter(Boolean).length;
-}
-
-function chatHref(item: AutomationChatOverview) {
-  return `/automations?id=${item.telegramId}&chatId=${item.chatId}#automation-editor`;
-}
-
-function fallback(value?: string) {
-  return value?.trim().charAt(0).toUpperCase() || "?";
-}
-
-function AutomationBadges({ item }: { item: AutomationChatOverview }) {
+function Subscription({
+  item,
+  storage,
+}: {
+  item: AutomationChatOverview;
+  storage?: StorageInfo;
+}) {
   useLocale();
+  const { getAccounts, isLoading } = useTelegramAccount();
+  const account = getAccounts().find(
+    (a) => String(a.id) === String(item.telegramId),
+  );
+  const offline = !isLoading && account?.status !== "active";
+  const { download, preload, transfer } = readAutomation(item.auto);
+  const state = item.auto?.state ?? 0;
+  const { rule } = download;
+  const features = [
+    download.enabled && t("Auto Download"),
+    preload.enabled && t("Preload"),
+    transfer.enabled && t("Transfer"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const match = download.enabled
+    ? [
+        rule.fileTypes?.map((type) => t(type)).join(" / "),
+        rule.extensions?.join(", "),
+        rule.query,
+        rule.minSize && "≥ " + prettyBytes(rule.minSize),
+        rule.maxSize && "≤ " + prettyBytes(rule.maxSize),
+        rule.filterExpr,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const params = new URLSearchParams({
+    id: item.telegramId,
+    chatId: item.chatId,
+  });
+  const jobs = [
+    preload.enabled ? 1 : 0,
+    download.enabled && rule.downloadHistory ? 2 : 0,
+    transfer.enabled && transfer.rule.transferHistory ? 4 : 0,
+  ].filter(Boolean);
+  const done = jobs.filter((bit) => (state & (1 << bit)) !== 0).length;
+  const path = directory(storage, item.chatId);
+  const title = item.chatName || item.chatId;
   return (
-    <div className="flex flex-wrap gap-2">
-      {item.auto.preload.enabled && (
-        <Badge variant="secondary">
-          <PackageSearch data-icon="inline-start" />
-          {t("Preload")}
-        </Badge>
-      )}
-      {item.auto.download.enabled && (
-        <Badge variant="secondary">
-          <Download data-icon="inline-start" />
-          {t("Download")}
-        </Badge>
-      )}
-      {item.auto.transfer.enabled && (
-        <Badge variant="secondary">
-          <FolderSync data-icon="inline-start" />
-          {t("Transfer")}
-        </Badge>
-      )}
+    <div role="row" className="subscription">
+      <div role="cell" className="flex min-w-0 items-center gap-3">
+        <span className="chat-initial">{[...title][0]}</span>
+        <div className="min-w-0">
+          <h3 className="truncate font-medium" title={title}>
+            {title}
+          </h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {t(item.chatType)} · {item.accountName}
+          </p>
+        </div>
+      </div>
+      <div role="cell" className="min-w-0">
+        <p
+          className={
+            offline ? "text-destructive" : "text-[hsl(var(--success))]"
+          }
+        >
+          {offline ? t("Sign in required") : features || t("Disabled")}
+        </p>
+        {download.enabled && (
+          <p className="truncate text-xs text-muted-foreground" title={match}>
+            {match || t("All files")}
+          </p>
+        )}
+      </div>
+      <div role="cell" className="min-w-0">
+        <p className="truncate" title={path}>
+          {download.enabled ? path : "—"}
+        </p>
+        {transfer.enabled && (
+          <p className="truncate text-xs text-muted-foreground">
+            → {transfer.rule.destination}
+          </p>
+        )}
+      </div>
+      <div role="cell" className="sub-edit">
+        <Button variant="outline" asChild>
+          <Link
+            href={
+              offline
+                ? "/accounts"
+                : "/automations?" + params.toString() + "#automation-editor"
+            }
+          >
+            {offline ? t("Account management") : t("Edit")}
+          </Link>
+        </Button>
+      </div>
+      <details role="cell">
+        <summary>
+          <ChevronDown className="size-4" />
+          {t("Subscription details")}
+        </summary>
+        <div>
+          <p>
+            {title} · {item.chatId}
+          </p>
+          <p>{features}</p>
+          {download.enabled && (
+            <p>
+              {match || t("All files")} ·{" "}
+              {rule.downloadCommentFiles
+                ? t("Including comments")
+                : t("Posts only")}
+            </p>
+          )}
+          {!!jobs.length && (
+            <p>
+              {done} / {jobs.length} {t("historical jobs complete")}
+            </p>
+          )}
+          {download.enabled && <p>{path}</p>}
+          {transfer.enabled && (
+            <p>
+              {t("Transfer")} → {transfer.rule.destination}
+            </p>
+          )}
+          <Link className="text-primary" href={"/chats?" + params.toString()}>
+            {t("Chat files")} →
+          </Link>
+        </div>
+      </details>
     </div>
   );
 }
-
-function ProgressText({ item }: { item: AutomationChatOverview }) {
-  useLocale();
-  const enabled = [
-    item.auto.preload.enabled &&
-      isStateComplete(item.auto.state, HISTORY_PRELOAD_STATE),
-    item.auto.download.enabled &&
-      isStateComplete(item.auto.state, HISTORY_DOWNLOAD_STATE),
-    item.auto.transfer.enabled &&
-      isStateComplete(item.auto.state, HISTORY_TRANSFER_STATE),
-  ].filter(Boolean).length;
-  const total = enabledCount(item);
-
-  if (total === 0) {
-    return (
-      <span className="text-muted-foreground">{t("No active automation")}</span>
-    );
-  }
-
-  return (
-    <span className="text-muted-foreground">
-      {enabled} / {total} {t("historical jobs complete")}
-    </span>
-  );
-}
-
-function RuleSummary({ item }: { item: AutomationChatOverview }) {
-  useLocale();
-  if (item.auto.transfer.enabled && item.auto.transfer.rule.destination) {
-    return (
-      <span className="truncate text-muted-foreground">
-        {item.auto.transfer.rule.destination}
-      </span>
-    );
-  }
-
-  if (item.auto.download.enabled) {
-    const query = item.auto.download.rule.query;
-    const filterExpr = item.auto.download.rule.filterExpr;
-    const fileTypes = item.auto.download.rule.fileTypes
-      .map((type) => t(type))
-      .join(", ");
-    return (
-      <span className="truncate text-muted-foreground">
-        {query || filterExpr || fileTypes || "Download rule enabled"}
-      </span>
-    );
-  }
-
-  return <span className="text-muted-foreground">{t("Preload enabled")}</span>;
-}
-
-function LoadingState() {
-  useLocale();
-  return (
-    <Card className="mx-auto mb-8">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Workflow data-icon="inline-start" />
-          {t("Automation Overview")}
-        </CardTitle>
-        <CardDescription>
-          {t("Loading automated chats across accounts.")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-full" />
-      </CardContent>
-    </Card>
-  );
-}
-
 export function AutomationOverview() {
   useLocale();
-  const router = useRouter();
-  const {
-    data: items,
-    error,
-    isLoading,
-  } = useSWR<AutomationChatOverview[], Error>("/automations/chats");
-
-  if (isLoading) {
-    return <LoadingState />;
-  }
-
-  if (error) {
+  const { data, error, isLoading, mutate } = useSWR<
+    AutomationChatOverview[],
+    Error
+  >("/automations/chats");
+  const { data: storage } = useSWR<StorageInfo>("/storage");
+  const [search, setSearch] = useState("");
+  if (error)
     return (
-      <Card className="mx-auto mb-8">
-        <CardContent className="flex items-center justify-center gap-2 p-6 text-muted-foreground">
-          <AlertTriangle data-icon="inline-start" />
-          {t("Failed to load automation overview")}
-        </CardContent>
-      </Card>
+      <div role="alert">
+        {t("Failed to load automation overview")}{" "}
+        <Button variant="outline" onClick={() => void mutate()}>
+          {t("Retry")}
+        </Button>
+      </div>
     );
-  }
-
-  if (!items || items.length === 0) {
-    return (
-      <Card className="mx-auto mb-8">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Workflow data-icon="inline-start" />
-            {t("Automation Overview")}
-          </CardTitle>
-          <CardDescription>
-            {t("No chats have automation enabled.")}
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
+  if (isLoading) return <p>{t("Loading...")}</p>;
+  if (!data?.length) return null;
+  const items = data.filter((a) =>
+    [a.chatId, a.accountName, a.chatName]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   return (
-    <Card className="mx-auto mb-8">
-      <CardHeader className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-col gap-1">
-          <CardTitle className="flex items-center gap-2">
-            <Workflow data-icon="inline-start" />
-            {t("Automation Overview")}
-          </CardTitle>
-          <CardDescription>
-            {items.length} {t("automated chats across all active accounts.")}
-          </CardDescription>
-        </div>
-        <Badge variant="outline">
-          {items.length} {t("chats")}
-        </Badge>
-      </CardHeader>
-      <CardContent>
-        <div className="hidden md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("Chat")}</TableHead>
-                <TableHead>{t("Account")}</TableHead>
-                <TableHead>{t("Automation")}</TableHead>
-                <TableHead>{t("Progress")}</TableHead>
-                <TableHead>{t("Rule")}</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow
-                  key={`${item.telegramId}:${item.chatId}`}
-                  className="cursor-pointer"
-                  onClick={() => router.push(chatHref(item))}
-                >
-                  <TableCell>
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar className="size-8">
-                        <AvatarImage
-                          src={`data:image/png;base64,${item.chatAvatar}`}
-                        />
-                        <AvatarFallback>
-                          {fallback(item.chatName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate font-medium">
-                          {item.chatName}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {item.chatType}
-                        </span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="truncate">{item.accountName}</span>
-                  </TableCell>
-                  <TableCell>
-                    <AutomationBadges item={item} />
-                  </TableCell>
-                  <TableCell>
-                    <ProgressText item={item} />
-                  </TableCell>
-                  <TableCell className="max-w-48">
-                    <RuleSummary item={item} />
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("Open {name}", { name: item.chatName })}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        router.push(chatHref(item));
-                      }}
-                    >
-                      <ArrowRight data-icon="inline-start" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="flex flex-col gap-3 md:hidden">
-          {items.map((item) => (
-            <button
-              key={`${item.telegramId}:${item.chatId}`}
-              type="button"
-              className={cn(
-                "flex w-full flex-col gap-3 rounded-lg border bg-background p-3 text-left",
-                "transition-colors hover:bg-muted/50",
-              )}
-              onClick={() => router.push(chatHref(item))}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar className="size-9">
-                    <AvatarImage
-                      src={`data:image/png;base64,${item.chatAvatar}`}
-                    />
-                    <AvatarFallback>{fallback(item.chatName)}</AvatarFallback>
-                  </Avatar>
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium">
-                      {item.chatName}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {item.accountName} · {item.chatType}
-                    </span>
-                  </div>
-                </div>
-                <ArrowRight data-icon="inline-start" />
-              </div>
-              <AutomationBadges item={item} />
-              <div className="flex min-w-0 flex-col gap-1 text-xs">
-                <ProgressText item={item} />
-                <RuleSummary item={item} />
-              </div>
-            </button>
+    <section className="mt-6">
+      <div className="mb-4 flex items-center gap-2">
+        <Radio className="size-5 text-primary" />
+        <h2 className="font-semibold">
+          {t("{count} subscriptions", { count: data.length })}
+        </h2>
+        <button
+          className="p-2 text-muted-foreground"
+          aria-label={t("Refresh")}
+          onClick={() => void mutate()}
+        >
+          <RefreshCw className="size-4" />
+        </button>
+        <label className="queue-search">
+          <Search className="size-4" />
+          <input
+            type="search"
+            aria-label={t("Find chats")}
+            placeholder={t("Search groups")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      </div>
+      <div role="table" aria-label={t("Configured chats")} className="border-t">
+        <div role="row" className="subscription sub-header">
+          {["Chat", "Rule", "Download directory", "Actions"].map((label) => (
+            <span role="columnheader" key={label}>
+              {t(label)}
+            </span>
           ))}
         </div>
-      </CardContent>
-    </Card>
+        {items.map((item) => (
+          <Subscription
+            key={item.telegramId + ":" + item.chatId}
+            item={item}
+            storage={storage}
+          />
+        ))}
+      </div>
+      {!items.length && (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {t("No matching subscriptions")}
+        </p>
+      )}
+    </section>
   );
 }

@@ -4,13 +4,15 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  Folder,
+  MessagesSquare,
+  History,
+  UsersRound,
+  PanelLeftClose,
+  PanelLeftOpen,
   Download,
-  FileCheck,
-  Workflow,
+  FolderOpen,
+  Radio,
   Settings,
-  ChevronsLeft,
-  ChevronsRight,
   Menu,
   Send,
   LogOut,
@@ -31,10 +33,11 @@ import { cn } from "@/lib/utils";
 import { useAdminSession } from "@/hooks/use-admin-session";
 
 const navigation = [
-  { href: "/", label: "Download", icon: Download },
-  { href: "/chats", label: "Chat files", icon: Folder },
-  { href: "/files", label: "Downloaded files", icon: FileCheck },
-  { href: "/automations", label: "Automations", icon: Workflow },
+  { href: "/", label: "Download center", icon: Download },
+  { href: "/automations", label: "Subscriptions", icon: Radio },
+  { href: "/chats", label: "Chat files", icon: MessagesSquare },
+  { href: "/files", label: "Downloaded files", icon: FolderOpen },
+  { href: "/activity", label: "Activity", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -55,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       : pathname === "/accounts"
         ? search.has("id")
           ? "/chats"
-          : "/settings"
+          : "/accounts"
         : pathname;
   const links = (compact: boolean) => (
     <nav aria-label={t("Main navigation")} className="flex flex-col gap-1 px-3">
@@ -67,14 +70,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-current={activePath === href ? "page" : undefined}
           title={compact ? t(label) : undefined}
           className={cn(
-            "flex h-11 shrink-0 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-base",
+            "flex h-11 shrink-0 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-[15px]",
             activePath === href && "bg-primary/10 font-medium text-primary",
-            href === "/automations" && "mt-4",
+            href === "/settings" && "mt-4",
             compact && "justify-center px-2",
           )}
         >
           <Icon
-            className="size-5 shrink-0"
+            className="size-[19px] shrink-0"
             strokeWidth={1.7}
             aria-hidden="true"
           />
@@ -89,9 +92,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       className="flex min-w-0 items-center gap-3"
       aria-label="TGFlow"
     >
-      <Send className="size-8 shrink-0 text-primary" strokeWidth={2.3} />
+      <span className="brand-mark">
+        <Send aria-hidden="true" />
+      </span>
       {!compact && (
-        <span className="text-[26px] font-bold tracking-tight">TGFlow</span>
+        <span className="text-[22px] font-semibold tracking-tight">TGFlow</span>
       )}
     </Link>
   );
@@ -100,19 +105,39 @@ export function AppShell({ children }: { children: ReactNode }) {
       role="group"
       aria-label={t("Application controls")}
       className={cn(
-        "mt-auto shrink-0 border-t p-3",
+        "application-controls mt-auto shrink-0 border-t p-3",
         compact && "px-2",
         mobile && "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
       )}
     >
-      <div className={cn("flex flex-col gap-1", compact && "items-center")}>
-        <LanguageSwitcher compact={compact} fullWidth={!compact} />
-        <ThemeToggleButton compact={compact} />
+      <Link
+        onClick={() => setMobileOpen(false)}
+        href="/accounts"
+        aria-current={activePath === "/accounts" ? "page" : undefined}
+        aria-label={t("Telegram accounts")}
+        title={t("Telegram accounts")}
+        className={cn(
+          "flex h-11 items-center gap-3 rounded-lg px-3 text-sm hover:bg-accent aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary",
+          compact && "justify-center",
+        )}
+      >
+        <UsersRound className="size-[18px] shrink-0" />
+        <span className={compact ? "sr-only" : ""}>
+          {t("Telegram accounts")}
+        </span>
+      </Link>
+      <div
+        className={cn(
+          "flex items-center justify-between gap-1 px-1 pt-2 text-muted-foreground",
+          compact && "flex-col",
+        )}
+      >
+        <LanguageSwitcher compact />
+        <ThemeToggleButton />
         <Button
           type="button"
           variant="ghost"
-          size={compact ? "icon" : "default"}
-          className={cn(!compact && "w-full justify-start gap-3")}
+          size="icon"
           aria-label={t("Log out")}
           title={t("Log out")}
           disabled={loggingOut}
@@ -122,7 +147,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           }}
         >
           <LogOut aria-hidden="true" />
-          {!compact && <span>{t("Log out")}</span>}
         </Button>
       </div>
     </div>
@@ -131,13 +155,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="tgflow-shell flex min-h-dvh bg-background text-foreground">
       <aside
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border/70 bg-[hsl(var(--sidebar))] transition-[width] md:flex",
-          collapsed ? "w-[76px]" : "w-[clamp(208px,18.2vw,272px)]",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden border-r border-border/70 bg-[hsl(var(--sidebar))] md:flex",
+          collapsed ? "w-[76px]" : "w-[clamp(204px,16vw,246px)]",
         )}
       >
         <div
           className={cn(
-            "flex h-[90px] shrink-0 items-center justify-between gap-2 px-5 lg:px-7",
+            "flex h-[86px] shrink-0 items-center justify-between gap-2 px-5",
             collapsed && "flex-col justify-center gap-1 px-2",
           )}
         >
@@ -149,7 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}
           >
-            {collapsed ? <ChevronsRight /> : <ChevronsLeft />}
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto py-1">
@@ -158,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {controls(collapsed)}
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="flex h-16 items-center gap-3 px-4 md:hidden">
+        <header className="flex h-14 items-center gap-2 border-b px-3 md:hidden">
           <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
             <DialogTrigger asChild>
               <Button
@@ -190,10 +214,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
         <main
           id="main-content"
-          className="mx-auto max-w-[1540px] px-5 pb-10 pt-3 md:px-9 md:pt-[54px] xl:px-11"
+          className="workspace mx-auto max-w-[1600px] px-4 pt-5 md:px-8 md:pt-9 xl:px-12"
         >
-          {children}
+          <div className="page-in" key={pathname}>
+            {children}
+          </div>
         </main>
+        <div className="quick-nav md:hidden">
+          {navigation.slice(0, 4).map(({ icon: Icon, label, href }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={activePath === href ? "page" : undefined}
+            >
+              <Icon aria-hidden="true" />
+              {t(label)}
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -209,9 +247,9 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 md:mb-7">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 md:mb-6">
       <div className="min-w-0">
-        <h1 className="text-[32px] font-bold leading-tight tracking-tight md:text-[42px]">
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight md:text-[29px]">
           {title}
         </h1>
         {description && (

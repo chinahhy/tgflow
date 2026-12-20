@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { StorageLine } from "./storage-line";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSWRConfig } from "swr";
 import { LoaderCircle } from "lucide-react";
 import { useLocale } from "@/hooks/use-locale";
@@ -11,7 +12,7 @@ import { useTelegramChat } from "@/hooks/use-telegram-chat";
 import { t, translateError } from "@/lib/i18n";
 import { POST } from "@/lib/api";
 import {
-  defaultAutomation,
+  readAutomation,
   automationValidationError,
 } from "@/lib/automation-settings";
 import type { Auto } from "@/lib/types";
@@ -27,12 +28,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const emptyAuto = defaultAutomation();
-
 export function AutomationWorkspace() {
   useLocale();
   const params = useSearchParams();
-  const router = useRouter();
+
   const accountContext = useTelegramAccount();
   const { chat, isLoading, reload } = useTelegramChat();
   const { mutate } = useSWRConfig();
@@ -42,8 +41,17 @@ export function AutomationWorkspace() {
   const [savedKey, setSavedKey] = useState("");
   const accountId = params.get("id");
   const key = `${accountId}:${chat?.id}`;
-  const auto = draft?.key === key ? draft.auto : (chat?.auto ?? emptyAuto);
+  const auto = draft?.key === key ? draft.auto : readAutomation(chat?.auto);
   const accounts = accountContext.getAccounts("active");
+
+  const onlyId = accounts.length === 1 ? accounts[0]?.id : undefined;
+  useEffect(() => {
+    if (!accountId && onlyId) {
+      const next = new URL(window.location.href);
+      next.searchParams.set("id", onlyId);
+      window.history.replaceState(null, "", next);
+    }
+  }, [onlyId, accountId]);
 
   function select(name: "id" | "chatId", value: string) {
     const next = new URLSearchParams(params.toString());
@@ -51,7 +59,9 @@ export function AutomationWorkspace() {
     if (name === "id") next.delete("chatId");
     next.set("tab", "rules");
     setError("");
-    router.replace(`/automations?${next}`, { scroll: false });
+    const url = new URL(window.location.href);
+    url.search = next.toString();
+    window.history.replaceState(null, "", url);
   }
 
   async function save() {
@@ -86,7 +96,10 @@ export function AutomationWorkspace() {
   }
 
   return (
-    <Card id="automation-editor" className="mb-8 scroll-mt-4">
+    <Card
+      id="automation-editor"
+      className="automation-editor mb-8 max-w-4xl scroll-mt-4 shadow-none"
+    >
       <CardHeader>
         <CardTitle role="heading" aria-level={2}>
           {t("Configure automation")}
@@ -126,9 +139,13 @@ export function AutomationWorkspace() {
             {chat && accountId ? (
               <>
                 <div className="border-t pt-6">
-                  <h2 className="mb-4 font-semibold">{chat.name || chat.id}</h2>
-                  <fieldset disabled={saving} className="min-w-0">
+                  <h2 className="mb-2 break-all font-semibold">
+                    {chat.name || chat.id}
+                  </h2>
+                  <StorageLine chat={chat.id} />
+                  <fieldset disabled={saving} className="mt-4 min-w-0">
                     <AutomationForm
+                      key={key}
                       auto={auto}
                       onChange={(value) => {
                         setDraft({ key, auto: value });
@@ -148,7 +165,7 @@ export function AutomationWorkspace() {
                   </p>
                 )}
                 <Button
-                  className="self-start"
+                  className="w-full sm:w-auto sm:self-start"
                   disabled={saving}
                   onClick={() => void save()}
                 >
@@ -156,15 +173,15 @@ export function AutomationWorkspace() {
                   {t("Save automation settings")}
                 </Button>
               </>
-            ) : (
-              <p className="rounded-md bg-muted/40 p-5 text-sm text-muted-foreground">
-                {isLoading
-                  ? t("Loading...")
-                  : t(
-                      "Select an account and chat above to start configuring automation.",
-                    )}
+            ) : isLoading ? (
+              <p>{t("Loading...")}</p>
+            ) : params.has("chatId") ? (
+              <p role="alert">
+                {t(
+                  "Chat unavailable. Check the account and select the chat again.",
+                )}
               </p>
-            )}
+            ) : null}
           </>
         )}
       </CardContent>

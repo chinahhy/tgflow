@@ -1,4 +1,5 @@
 "use client";
+import { fileIdentity } from "@/lib/file-identity";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/hooks/use-locale";
 
@@ -116,7 +117,7 @@ export function FileTable({
   link,
 }: FileTableProps) {
   useLocale();
-  const [selectedFiles, setSelectedFiles] = useState<Set<number>>(new Set());
+  const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const tableParentRef = useRef<HTMLDivElement>(null);
   const shareEnabled = useShareEnabled();
   const defaultColumns = useMemo(() => {
@@ -160,6 +161,7 @@ export function FileTable({
   const rowVirtual = useVirtualizer({
     useFlushSync: false,
     count: files.length,
+    getItemKey: (index) => fileIdentity(files[index]!),
     getScrollElement: () => tableParentRef.current,
     estimateSize: (index) => {
       const file = files[index]!;
@@ -219,8 +221,7 @@ export function FileTable({
       return;
     }
     const index = files.findIndex(
-      (f) =>
-        f.id === currentViewFile.id || f.uniqueId === currentViewFile.uniqueId,
+      (f) => fileIdentity(f) === fileIdentity(currentViewFile),
     );
     if (index === -1) {
       setCurrentViewFile(undefined);
@@ -256,11 +257,11 @@ export function FileTable({
     if (selectedFiles.size === files.length) {
       setSelectedFiles(new Set());
     } else {
-      setSelectedFiles(new Set(files.map((file) => file.id)));
+      setSelectedFiles(new Set(files.map(fileIdentity)));
     }
   };
 
-  const handleSelectFile = (fileId: number) => {
+  const handleSelectFile = (fileId: string) => {
     const newSelected = new Set(selectedFiles);
     if (newSelected.has(fileId)) {
       newSelected.delete(fileId);
@@ -352,7 +353,7 @@ export function FileTable({
           <div className="sticky top-0 z-20 flex h-10 items-center border-b bg-background/90 text-sm text-muted-foreground backdrop-blur-sm">
             <div className="w-[30px] text-center">
               <Checkbox
-                checked={selectedFiles.size === files.length}
+                checked={!!files.length && selectedFiles.size === files.length}
                 onCheckedChange={handleSelectAll}
               />
             </div>
@@ -413,8 +414,10 @@ export function FileTable({
                       ref={rowVirtual.measureElement}
                       file={file}
                       updateField={updateField}
-                      checked={selectedFiles.has(file.id)}
-                      onCheckedChange={() => handleSelectFile(file.id)}
+                      checked={selectedFiles.has(fileIdentity(file))}
+                      onCheckedChange={() =>
+                        handleSelectFile(fileIdentity(file))
+                      }
                       onFileClick={() => {
                         setCurrentViewFile(file);
                         setViewerOpen(true);
@@ -424,7 +427,7 @@ export function FileTable({
                         dynamicClass,
                         columns,
                       }}
-                      key={`${file.messageId}-${file.uniqueId}-${virtualRow.index}`}
+                      key={virtualRow.key}
                     />
                   );
                 })}

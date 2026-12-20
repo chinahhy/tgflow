@@ -31,6 +31,7 @@ async function installApi(
     onBootstrap?: (body: unknown) => void;
   },
 ) {
+  await page.routeWebSocket("ws://localhost:18028/**", () => {});
   await page.route("http://localhost:18028/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -64,13 +65,17 @@ async function installApi(
       await route.fulfill({ status: 204, headers: apiHeaders });
       return;
     }
-    if (path === "/telegrams") {
+    if (path === "/storage")
+      return json(route, 200, { filesRoot: "/downloads" });
+    if (path === "/telegrams" || path === "/automations/chats") {
       await json(route, 200, []);
       return;
     }
     if (path === "/files/count") {
       await json(route, 200, {
         downloading: 0,
+        paused: 0,
+        error: 0,
         completed: 0,
         downloadedSize: 0,
       });
@@ -105,7 +110,7 @@ test("keeps private UI unmounted until login and sends CSRF on logout", async ({
     page.getByText("Administrator sign in", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Download", exact: true }),
+    page.getByRole("heading", { name: "Download center", exact: true }),
   ).toHaveCount(0);
 
   await page.getByLabel("Username").fill("admin");
@@ -113,7 +118,7 @@ test("keeps private UI unmounted until login and sends CSRF on logout", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(
-    page.getByRole("heading", { name: "Download", exact: true }),
+    page.getByRole("heading", { name: "Download center", exact: true }),
   ).toBeVisible();
   const logoutButton = page.getByRole("button", {
     name: "Log out",
@@ -153,6 +158,6 @@ test("creates the first administrator with only a username and password", async 
   });
 
   await expect(
-    page.getByRole("heading", { name: "Download", exact: true }),
+    page.getByRole("heading", { name: "Download center", exact: true }),
   ).toBeVisible();
 });

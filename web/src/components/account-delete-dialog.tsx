@@ -62,7 +62,11 @@ export default function AccountDeleteDialog({
           setOpen(!open);
         }}
       >
-        <Button variant="ghost" size="sm">
+        <Button
+          variant="ghost"
+          aria-label={t("Delete Telegram Account")}
+          size="sm"
+        >
           <Trash className="h-4 w-4" />
         </Button>
       </DialogTrigger>

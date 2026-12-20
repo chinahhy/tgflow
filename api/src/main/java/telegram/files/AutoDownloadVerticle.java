@@ -68,6 +68,9 @@ public class AutoDownloadVerticle extends AbstractVerticle {
         initAutoDownload()
                 .compose(_ -> this.initEventConsumer())
                 .onSuccess(_ -> {
+                    // Snapshot on the owner context. A waiting message is not yet a file task.
+                    vertx.eventBus().localConsumer(EventEnum.AUTO_WAITING_COUNT.address(), request ->
+                            request.reply(waitingDownloadMessages.values().stream().mapToInt(List::size).sum()));
                     vertx.setPeriodic(0, HISTORY_SCAN_INTERVAL,
                             _ -> {
                                 if (!isDownloadTime()) {

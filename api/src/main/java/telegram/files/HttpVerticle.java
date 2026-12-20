@@ -243,10 +243,9 @@ public class HttpVerticle extends AbstractVerticle {
         router.post("/:telegramId/file/update-auto-settings").handler(this::handleAutoSettingsUpdate);
 
         router.get("/files/count").handler(this::handleFilesCount);
-        router.get("/storage").handler(ctx -> ctx.json(new JsonObject()
-                .put("appRoot", Config.APP_ROOT)
-                .put("downloadRoot", Config.DOWNLOAD_ROOT)
-                .put("filesRoot", Config.DOWNLOAD_ROOT)));
+        router.get("/storage").handler(ctx -> vertx.executeBlocking(() ->
+                storageInfo(Path.of(Config.DOWNLOAD_ROOT), DownloadStorage.configured().folders))
+                .onSuccess(ctx::json).onFailure(ctx::fail));
         router.get("/files").handler(this::handleFiles);
         router.post("/files/start-download-multiple").handler(this::handleFileStartDownloadMultiple);
         router.post("/files/cancel-download-multiple").handler(this::handleFileCancelDownloadMultiple);
@@ -1479,8 +1478,28 @@ public class HttpVerticle extends AbstractVerticle {
                 .onFailure(ctx::fail);
     }
 
+    static JsonObject storageInfo(Path downloads, ChatFolders folders) {
+        var result = new JsonObject().put("appRoot", Config.APP_ROOT)
+                .put("downloadRoot", Config.DOWNLOAD_ROOT).put("filesRoot", Config.DOWNLOAD_ROOT);
+        try {
+            result.put("usableBytes", Files.getFileStore(downloads).getUsableSpace());
+            result.put("writable", Files.isDirectory(downloads) && Files.isWritable(downloads));
+        } catch (java.io.IOException | SecurityException ignored) {
+            result.put("storageUnavailable", true);
+        }
+        try {
+            result.put("chatFolders", folders.snapshot());
+        } catch (java.io.IOException | io.vertx.core.json.DecodeException ignored) {
+            result.put("mappingUnavailable", true);
+        }
+        return result;
+    }
+
     private void handleFilesCount(RoutingContext ctx) {
         DataVerticle.fileRepository.getDownloadStatistics()
+                .compose(counts -> vertx.eventBus().<Integer>request(EventEnum.AUTO_WAITING_COUNT.address(), null,
+                                new io.vertx.core.eventbus.DeliveryOptions().setSendTimeout(500))
+                        .map(reply -> counts.put("waitingMessages", reply.body())).otherwise(counts))
                 .onSuccess(ctx::json)
                 .onFailure(ctx::fail);
     }

@@ -118,17 +118,17 @@ test("Chinese is default; switching preserves the form and administrator session
   await screenshot(page, "tgflow-en-desktop.png");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Download", exact: true }),
+    page.getByRole("heading", { name: "Download center", exact: true }),
   ).toBeVisible();
   const beforeSwitch = writes();
   await page.getByRole("button", { name: "Switch language" }).click();
   await expect(
-    page.getByRole("heading", { name: "下载", exact: true }),
+    page.getByRole("heading", { name: "下载中心", exact: true }),
   ).toBeVisible();
   expect(writes()).toBe(beforeSwitch);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "下载", exact: true }),
+    page.getByRole("heading", { name: "下载中心", exact: true }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   expect(pageErrors).toEqual([]);
@@ -153,16 +153,16 @@ test("mobile bootstrap translates and fits the viewport", async ({ page }) => {
   await screenshot(page, "tgflow-zh-mobile.png");
   await page.getByRole("button", { name: "创建管理员", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "下载", exact: true }),
+    page.getByRole("heading", { name: "下载中心", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "打开导航" }).click();
   await page.getByRole("button", { name: "切换语言" }).click();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("heading", { name: "Download", exact: true }),
+    page.getByRole("heading", { name: "Download center", exact: true }),
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Download", exact: true }),
+    page.getByRole("heading", { name: "Download center", exact: true }),
   ).toBeVisible();
 });
