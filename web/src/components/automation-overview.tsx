@@ -1,5 +1,5 @@
 "use client";
-import { readAutomation } from "@/lib/automation-settings";
+import { allTypes, readAutomation } from "@/lib/automation-settings";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, Radio, RefreshCw, Search } from "lucide-react";
@@ -37,7 +37,12 @@ function Subscription({
     .join(" · ");
   const match = download.enabled
     ? [
-        rule.fileTypes?.map((type) => t(type)).join(" / "),
+        rule.downloadHistory
+          ? t("New and past messages")
+          : t("New messages only"),
+        allTypes(rule.fileTypes)
+          ? t("All files")
+          : rule.fileTypes.map((type) => t(type)).join(" / "),
         rule.extensions?.join(", "),
         rule.query,
         rule.minSize && "≥ " + prettyBytes(rule.minSize),

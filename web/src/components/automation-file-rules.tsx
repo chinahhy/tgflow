@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { parseExtensions } from "@/lib/automation-settings";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { t } from "@/lib/i18n";
@@ -18,22 +19,15 @@ export function AutomationFileRules({
   const [extensionsDraft, setExtensionsDraft] = useState(
     value.extensions?.join(", ") ?? "",
   );
-  useEffect(() => {
-    setExtensionsDraft(value.extensions?.join(", ") ?? "");
-  }, [value.extensions]);
   const sizeChange = (field: "minSize" | "maxSize", raw: string) => {
     const number = Number(raw);
     onChange({
       ...value,
-      [field]:
-        raw === "" ? undefined : Math.max(0, Math.round(number * 1024 * 1024)),
+      [field]: raw === "" ? undefined : Math.round(number * 1024 * 1024),
     });
   };
   return (
-    <fieldset className="flex flex-col gap-4 rounded-md border p-4">
-      <legend className="px-1 text-sm font-medium">
-        {t("File matching rules")}
-      </legend>
+    <>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="auto-min-size">{t("Minimum size (MB)")}</Label>
@@ -64,23 +58,15 @@ export function AutomationFileRules({
           id="auto-extensions"
           placeholder={t("e.g. mp4, mkv, zip")}
           value={extensionsDraft}
-          onChange={(e) => setExtensionsDraft(e.target.value)}
-          onBlur={() =>
-            onChange({
-              ...value,
-              extensions: extensionsDraft
-                .split(/[,;，；、\s]+/)
-                .map((v) => v.toLowerCase().replace(/^\./, ""))
-                .filter(Boolean),
-            })
-          }
+          onChange={(e) => {
+            setExtensionsDraft(e.target.value);
+            onChange({ ...value, extensions: parseExtensions(e.target.value) });
+          }}
         />
         <p className="text-xs text-muted-foreground">
-          {t(
-            "Blank means unrestricted. Rules apply to historical and new files.",
-          )}
+          {t("All filters must match. Leave a field empty to skip it.")}
         </p>
       </div>
-    </fieldset>
+    </>
   );
 }

@@ -164,7 +164,7 @@ public abstract class Transfer {
 
     /**
      * Builds the destination file name. When {@link #useCaptionName} is enabled and the file has a
-     * caption, the caption is appended before the extension: {@code <originalBaseName>_<caption>.<ext>},
+     * caption, replace a numeric placeholder or append the caption to a meaningful name,
      * capped at {@link #MAX_FILENAME_LENGTH}. Falls back to the original file name when disabled or
      * when there is no usable caption.
      * <p>Note: the GROUP_BY_AI policy may instead use a file name chosen by the model (when it returns
@@ -176,20 +176,28 @@ public abstract class Transfer {
             return originalName;
         }
         String caption = sanitizeForFileName(fileRecord.caption());
-        if (StrUtil.isBlank(caption)) {
+        if (StrUtil.isBlank(caption) || caption.matches("[. ]+")) {
             return originalName;
         }
         String extension = FileUtil.extName(originalName);
         String baseName = FileUtil.mainName(originalName);
-        String stem = "%s_%s".formatted(baseName, caption);
+        // Only drop a purely numeric Telegram stem. A real title such as "2024_trip" is meaningful.
+        String stem = baseName.matches("[0-9]+")
+                ? caption.replaceFirst("^[. ]+", "")
+                : "%s_%s".formatted(baseName, caption);
         String suffix = StrUtil.isBlank(extension) ? "" : "." + extension;
         // Cap the whole file name (preserving the extension) so a long original name plus the
         // caption can't exceed common filesystem limits.
         int maxStem = MAX_FILENAME_LENGTH - suffix.length();
         if (maxStem > 0 && stem.length() > maxStem) {
-            stem = stem.substring(0, maxStem).trim();
+            stem = truncate(stem, maxStem);
         }
         return DownloadStorage.safeFileName(stem + suffix, originalName);
+    }
+
+    private static String truncate(String text, int limit) {
+        int end = Character.isHighSurrogate(text.charAt(limit - 1)) ? limit - 1 : limit;
+        return text.substring(0, end).stripTrailing();
     }
 
     private static String sanitizeForFileName(String text) {
@@ -201,7 +209,7 @@ public abstract class Transfer {
                 .replaceAll(" ")
                 .trim();
         if (sanitized.length() > MAX_CAPTION_NAME_LENGTH) {
-            sanitized = sanitized.substring(0, MAX_CAPTION_NAME_LENGTH).trim();
+            sanitized = truncate(sanitized, MAX_CAPTION_NAME_LENGTH);
         }
         return sanitized;
     }

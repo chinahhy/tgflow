@@ -174,20 +174,18 @@ test("Chinese automation saves raw types, byte limits and extension rules", asyn
   const api = await installDevApi(page);
   await page.goto("/chats?id=1&chatId=-100");
   await page.getByRole("button", { name: "自动化设置", exact: true }).click();
-  await page.getByRole("button", { name: "编辑", exact: true }).click();
-  await page.getByRole("switch", { name: "启用自动下载", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "视频", exact: true })
+    .click();
+  await page.getByText("更多筛选", { exact: true }).click();
   await page.getByLabel("最小大小（MB）").fill("100");
   await page.getByLabel("最大大小（MB）").fill("2048");
   await page.getByLabel("文件扩展名", { exact: true }).fill("mp4, mkv");
-  await page.getByRole("button", { name: "高级设置", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "筛选文件类型", exact: true })
-    .click();
-  await page.getByRole("option", { name: "视频", exact: true }).click();
   await expect(
     page.getByRole("switch", { name: "下载历史文件", exact: true }),
   ).not.toBeChecked();
-  await page.getByRole("button", { name: "提交", exact: true }).click();
+  await page.getByRole("button", { name: "保存订阅", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -242,10 +240,8 @@ test("online size and format filters survive refresh and mobile navigation works
     .getByRole("dialog")
     .getByRole("link", { name: "群组订阅", exact: true })
     .click();
-  await page.getByRole("tab", { name: "配置指南", exact: true }).click();
-  await expect(
-    page.getByText("1. 建立可搜索的索引", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "添加订阅" })).toBeVisible();
+  await expect(page.getByText("配置指南")).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -255,7 +251,7 @@ test("online size and format filters survive refresh and mobile navigation works
     await page.screenshot({
       path: path.join(
         process.env.TGFLOW_SCREENSHOT_DIR,
-        "dev-mobile-guide.png",
+        "dev-mobile-subscription.png",
       ),
       fullPage: true,
     });

@@ -1,5 +1,5 @@
 "use client";
-import { fileIdentity } from "@/lib/file-identity";
+import { displayFileName, fileIdentity } from "@/lib/file-identity";
 import useSWR from "swr";
 import { CheckCircle2, TriangleAlert, RefreshCw } from "lucide-react";
 import { PageHeading } from "@/components/app-shell";
@@ -79,7 +79,12 @@ export default function Activity() {
                       }
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="break-all font-medium">{file.fileName}</p>
+                      <p
+                        title={file.fileName}
+                        className="break-all font-medium"
+                      >
+                        {displayFileName(file)}
+                      </p>
                       {date ? (
                         <time className="text-xs text-muted-foreground">
                           {formatDate(date)}

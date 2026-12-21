@@ -137,6 +137,53 @@ class TransferTest {
     }
 
     @Test
+    void numericNamesUseOnlyTheCaptionAndKeepTheExtension(@TempDir Path tempDir) {
+        mockWaitingTransfer(tempDir, "4.mp4");
+        transfer.useCaptionName = true;
+        when(mockFileRecord.caption()).thenReturn(" ../春游 / 公园 ");
+        for (String name : new String[]{"4.mp4", "17.mp4", "12.mp4"}) {
+            when(mockFileRecord.fileName()).thenReturn(name);
+            assertEquals("春游 公园.mp4", transfer.buildFileName(mockFileRecord));
+        }
+        when(mockFileRecord.fileName()).thenReturn("2024旅行.mp4");
+        assertEquals("2024旅行_春游.mp4", nameWithCaption("春游"));
+        when(mockFileRecord.fileName()).thenReturn("12.mp4");
+        assertEquals("12.mp4", nameWithCaption(" .. / "));
+        assertEquals("12.mp4", nameWithCaption(null));
+        assertEquals("a".repeat(79) + ".mp4", nameWithCaption("a".repeat(79) + "🌸"));
+        assertEquals("春".repeat(78) + ".mp4", nameWithCaption("春".repeat(100)));
+        transfer.useCaptionName = false;
+        assertEquals("12.mp4", nameWithCaption("春游"));
+    }
+
+    private String nameWithCaption(String caption) {
+        when(mockFileRecord.caption()).thenReturn(caption);
+        return transfer.buildFileName(mockFileRecord);
+    }
+
+    @Test
+    void captionTransferPublishesActualPathAndHonorsCollisions() throws Exception {
+        Path folder = Files.createDirectories(Path.of(transfer.destination, "未命名聊天"));
+        transfer.useCaptionName = true;
+        transfer.duplicationPolicy = DuplicationPolicy.SKIP;
+        when(mockFileRecord.caption()).thenReturn("春游");
+        String first = mockWaitingTransfer(folder, "4.mp4");
+        transfer.transfer(mockFileRecord);
+        Path target = folder.resolve("春游.mp4");
+        assertFalse(Files.exists(Path.of(first)));
+        assertEquals("test content", Files.readString(target));
+        verify(mockStatusUpdater).accept(argThat(update -> target.toString().equals(update.localPath())));
+        String second = mockWaitingTransfer(folder, "17.mp4");
+        Files.writeString(Path.of(second), "different");
+        transfer.transfer(mockFileRecord);
+        assertEquals("different", Files.readString(Path.of(second)));
+        transfer.duplicationPolicy = DuplicationPolicy.RENAME;
+        transfer.transfer(mockFileRecord);
+        assertEquals("different", Files.readString(folder.resolve("春游-1.mp4")));
+        assertEquals("test content", Files.readString(target));
+    }
+
+    @Test
     void testTransferError(@TempDir Path tempDir) {
         // Force an error by providing an invalid path
         when(mockFileRecord.id()).thenReturn(123);

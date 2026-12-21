@@ -236,15 +236,21 @@ test("a subscription with empty limits can be edited, searched and disabled on a
     name: "启用自动下载",
     exact: true,
   });
-  await toggle.click();
-  await page.locator("#auto-extensions").fill("MP4，.mkv");
-  await page.getByRole("tab", { name: "配置指南" }).click();
-  await expect(page.getByText(/重名文件会自动加上序号/)).toBeVisible();
-  await page.getByRole("tab", { name: "已配置聊天" }).click();
   await expect(toggle).toBeChecked();
-  const save = page.getByRole("button", { name: "保存自动化规则" });
+  await expect(page.getByText("配置指南")).toHaveCount(0);
+  await page.getByRole("button", { name: "视频", exact: true }).click();
+  await page.getByRole("switch", { name: "下载历史文件" }).click();
+  await page.getByText("更多筛选", { exact: true }).click();
+  const save = page.getByRole("button", { name: "保存订阅" });
+  await page.locator("#auto-extensions").fill("*.mp4");
   await save.click();
-  await expect(page.getByText("自动化规则已保存")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "32" })).toBeVisible();
+  expect(
+    api.writes.filter((w) => w.path.endsWith("update-auto-settings")),
+  ).toHaveLength(0);
+  await page.locator("#auto-extensions").fill("MP4，.mkv");
+  await save.click();
+  await expect(page.getByText("订阅已保存")).toBeVisible();
   await page.getByRole("link", { name: "返回订阅列表" }).click();
   const row = page.locator(".subscription:not(.sub-header)");
   await expect(row).toContainText("mp4, mkv");
@@ -255,15 +261,27 @@ test("a subscription with empty limits can be edited, searched and disabled on a
   await row.getByRole("link", { name: "编辑" }).click();
   await expect(toggle).toBeChecked();
   await expect(page.locator("#auto-min-size")).toHaveValue("");
+  await expect(
+    page.getByRole("switch", { name: "下载历史文件" }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "视频", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await toggle.click();
-  await save.click();
+  const stop = page.getByRole("button", { name: "停止订阅" });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await stop.click();
+  expect(
+    api.writes.filter((w) => w.path.endsWith("update-auto-settings")),
+  ).toHaveLength(1);
+  page.once("dialog", (dialog) => dialog.accept());
+  await stop.click();
+  await expect(page.getByRole("heading", { name: "添加订阅" })).toBeVisible();
   await expect(row).toHaveCount(0);
   expect(
     api.writes.filter((w) => w.path.endsWith("update-auto-settings")).at(-1)
       ?.body,
   ).toMatchObject({ download: { enabled: false } });
-  await page.getByRole("tab", { name: "配置指南" }).click();
-  await expect(page.getByText(/重名文件会自动加上序号/)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - innerWidth,
@@ -291,4 +309,45 @@ test("settings draft can be discarded without writing and save sends only the mo
   await expect
     .poll(() => api.writes.at(-1)?.body)
     .toEqual({ thumbnailAutoLoad: String(!initial) });
+});
+
+test("caption naming is opt-in, stays in the assigned folder and never enables past transfers", async ({
+  page,
+}) => {
+  const api = await installDevApi(page);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/automations?new=1&id=1&chatId=-100");
+  await page.getByText("索引与自动转移", { exact: true }).click();
+  await page.locator("#enable-transfer").click();
+  await expect(page.locator("#destination")).toHaveValue("/downloads");
+  await expect(page.locator("#caption-name")).not.toBeChecked();
+  await page.locator("#caption-name").click();
+  await page.getByRole("button", { name: "保存订阅" }).click();
+  await expect(page.getByText("订阅已保存")).toBeVisible();
+  expect(
+    api.writes.find((w) => w.path.endsWith("update-auto-settings"))?.body
+      .transfer,
+  ).toMatchObject({
+    enabled: true,
+    rule: {
+      useCaptionName: true,
+      transferHistory: false,
+      transferPolicy: "GROUP_BY_CHAT",
+      duplicationPolicy: "SKIP",
+      destination: "/downloads",
+    },
+  });
+  await page.reload();
+  await expect(page.locator("#caption-name")).toBeChecked();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+  ).toBe(0);
+  await page.getByRole("button", { name: "保存订阅" }).scrollIntoViewIfNeeded();
+  if (process.env.TGFLOW_SCREENSHOT_DIR)
+    await page.screenshot({
+      path: process.env.TGFLOW_SCREENSHOT_DIR + "/caption-mobile-dark.png",
+    });
 });

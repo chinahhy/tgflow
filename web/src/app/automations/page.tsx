@@ -8,8 +8,6 @@ import { useSearchParams } from "next/navigation";
 import { PageHeading } from "@/components/app-shell";
 import { AutomationWorkspace } from "@/components/automation-workspace";
 import { AutomationOverview } from "@/components/automation-overview";
-import { AutomationGuide } from "@/components/automation-guide";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocale } from "@/hooks/use-locale";
 import { t } from "@/lib/i18n";
 export default function AutomationsPage() {
@@ -19,7 +17,6 @@ export default function AutomationsPage() {
   const { data } = useSWR<AutomationChatOverview[]>("/automations/chats");
   const editing =
     params.has("chatId") || params.has("new") || data?.length === 0;
-  const tab = params.get("tab") === "guide" ? "guide" : "rules";
   return (
     <div>
       <PageHeading title={t("Subscriptions")}>
@@ -38,31 +35,7 @@ export default function AutomationsPage() {
           )
         )}
       </PageHeading>
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          const url = new URL(window.location.href);
-          url.searchParams.set("tab", value);
-          url.hash = "";
-          window.history.replaceState(null, "", url);
-        }}
-      >
-        <TabsList className="mb-6">
-          <TabsTrigger value="rules">{t("Configured chats")}</TabsTrigger>
-          <TabsTrigger value="guide">{t("Setup guide")}</TabsTrigger>
-        </TabsList>
-        <TabsContent
-          value="rules"
-          forceMount
-          className="data-[state=inactive]:hidden"
-        >
-          {editing && <AutomationWorkspace />}
-          <AutomationOverview />
-        </TabsContent>
-        <TabsContent value="guide">
-          <AutomationGuide />
-        </TabsContent>
-      </Tabs>
+      {editing ? <AutomationWorkspace /> : <AutomationOverview />}
     </div>
   );
 }

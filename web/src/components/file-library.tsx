@@ -1,6 +1,6 @@
 "use client";
 
-import { fileIdentity } from "@/lib/file-identity";
+import { displayFileName, fileIdentity } from "@/lib/file-identity";
 import { useState, type ReactNode } from "react";
 import prettyBytes from "pretty-bytes";
 import { FileSearch, LoaderCircle } from "lucide-react";
@@ -39,7 +39,7 @@ function FileCoverGrid({
               />
             </div>
             <p className="truncate text-base font-medium group-hover:text-primary">
-              {file.fileName || t("Unnamed attachment")}
+              {displayFileName(file) || t("Unnamed attachment")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {prettyBytes(file.size || 0)}

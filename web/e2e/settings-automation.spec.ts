@@ -278,24 +278,30 @@ test("automation can be configured directly from an empty overview and survives 
   await page.setViewportSize({ width: 1505, height: 1045 });
   await page.goto("/automations");
   await expect(
-    page.getByRole("heading", { name: "配置自动化", exact: true }),
+    page.getByRole("heading", { name: "添加订阅", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Telegram 账号", exact: true })
-    .click();
-  await page.getByRole("option").filter({ hasText: "测试账号" }).click();
+  await expect(
+    page.getByText("测试账号", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Telegram 账号" }),
+  ).toHaveCount(0);
   await page.getByRole("combobox", { name: "选择聊天…", exact: true }).click();
   await page.getByRole("option").filter({ hasText: "测试频道" }).click();
   await expect(page).toHaveURL(/\/automations\?.*chatId=-100/);
-  await page.getByRole("switch", { name: "启用自动下载", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: "启用自动下载" }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "下载历史文件" }),
+  ).not.toBeChecked();
+  await page.getByText("更多筛选", { exact: true }).click();
   await page.getByLabel("最小大小（MB）").fill("100");
   await page.getByLabel("最大大小（MB）").fill("2048");
   await page.getByLabel("文件扩展名", { exact: true }).fill("mp4, mkv");
-  await page
-    .getByRole("button", { name: "保存自动化规则", exact: true })
-    .click();
+  await page.getByRole("button", { name: "保存订阅", exact: true }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "自动化规则已保存" }),
+    page.getByRole("status").filter({ hasText: "订阅已保存" }),
   ).toBeVisible();
   const saved = api.writes.find((write) =>
     write.path.endsWith("update-auto-settings"),
@@ -316,8 +322,9 @@ test("automation can be configured directly from an empty overview and survives 
   ).toBeChecked();
   await expect(page.getByLabel("最小大小（MB）")).toHaveValue("100");
   await expect(
-    page.getByRole("table").getByText("测试频道", { exact: true }),
+    page.getByRole("heading", { name: "编辑订阅", exact: true }),
   ).toBeVisible();
+  await page.getByText("更多筛选", { exact: true }).click();
   await screenshot(page, "dev-automation-editor-desktop.png");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

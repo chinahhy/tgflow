@@ -27,7 +27,7 @@ import FilePreview from "./file-image";
 import { TaskActions } from "./task-actions";
 import { directory, type StorageInfo } from "./storage-line";
 
-import { fileIdentity as identity } from "@/lib/file-identity";
+import { displayFileName, fileIdentity as identity } from "@/lib/file-identity";
 function duration(seconds: number) {
   const hours = Math.floor(seconds / 3600);
   return [hours || null, Math.floor(seconds / 60) % 60, seconds % 60]
@@ -266,7 +266,7 @@ export function TransferList({
             (file.downloadStatus === "completed"
               ? file.localPath?.split("/").at(-2)
               : undefined);
-          const name = file.fileName || t("Unnamed attachment");
+          const name = displayFileName(file) || t("Unnamed attachment");
           return (
             <div
               key={row.key}
