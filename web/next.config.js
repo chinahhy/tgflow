@@ -10,6 +10,8 @@ const origins = process.env.ALLOWED_DEV_ORIGINS?.split(",") || ["127.0.0.1"];
 const config = {
   output: "export",
   allowedDevOrigins: origins,
+  // Keep Next's development badge off the sidebar controls during browser tests.
+  devIndicators: process.env.CI ? false : undefined,
 };
 
 export default config;
