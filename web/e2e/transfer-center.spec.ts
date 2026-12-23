@@ -351,3 +351,41 @@ test("caption naming is opt-in, stays in the assigned folder and never enables p
       path: process.env.TGFLOW_SCREENSHOT_DIR + "/caption-mobile-dark.png",
     });
 });
+
+test("mixed queue selects only actionable rows and shows unknown totals on mobile", async ({
+  page,
+}) => {
+  await installDevApi(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const [active, paused, failed] = devFiles();
+  const files = [
+    { ...active!, size: 0 },
+    { ...paused!, uniqueId: "" },
+    failed!,
+  ];
+  await page.route("http://localhost:18028/files?**", (route) =>
+    route.fulfill({
+      headers,
+      json: { files, count: files.length, hasMore: false, nextFromMessageId: 0 },
+    }),
+  );
+  await page.goto("/");
+  const all = page.getByLabel("选择已加载的任务");
+  await all.check();
+  await expect(all).toBeChecked();
+  await expect(page.locator(".task-row input:checked")).toHaveCount(2);
+  await all.uncheck();
+  await expect(page.locator(".task-row input:checked")).toHaveCount(0);
+  const row = page.locator(".task-row").first();
+  await expect(row.locator(".task-meter")).toContainText("552 MB");
+  await expect(row.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", /.+/);
+  await row.locator(".task-expand").click();
+  await expect(row.locator(".task-details")).toContainText("总大小未知");
+  const failure = page.locator(".task-failure");
+  await failure.click();
+  await expect(failure).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".task-details").last()).toContainText("写入权限");
+  await failure.click();
+  await expect(failure).toHaveAttribute("aria-expanded", "false");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});

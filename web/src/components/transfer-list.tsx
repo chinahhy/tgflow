@@ -57,11 +57,15 @@ function Progress({
   bytes,
   speed,
   bits,
+  expanded,
+  onToggle,
 }: {
   file: TelegramFile;
   bytes: number;
   speed: number;
   bits: boolean;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   const paused = file.downloadStatus === "paused";
   const percent =
@@ -70,14 +74,22 @@ function Progress({
       : undefined;
   if (file.downloadStatus === "error")
     return (
-      <div className="task-failure">
+      <button
+        type="button"
+        className="task-failure"
+        onClick={onToggle}
+        aria-expanded={expanded}
+      >
         <TriangleAlert className="size-4 shrink-0" />
         <span className="truncate">
           {file.errorMessage
             ? translateError(file.errorMessage)
             : t("No failure reason was recorded")}
         </span>
-      </div>
+        <span className="shrink-0 text-xs underline underline-offset-4">
+          {expanded ? t("Hide details") : t("Show details")}
+        </span>
+      </button>
     );
   if (file.downloadStatus === "completed")
     return (
@@ -106,7 +118,9 @@ function Progress({
           </span>
         )}
         <span className="tabular-nums">
-          {percent === undefined ? "—" : percent + "%"}
+          {percent === undefined
+            ? prettyBytes(bytes)
+            : percent + "%"}
         </span>
       </div>
       <div
@@ -114,6 +128,9 @@ function Progress({
         role="progressbar"
         aria-label={t("Download progress")}
         aria-valuenow={percent}
+        aria-valuetext={
+          percent === undefined ? t("{size} downloaded", { size: prettyBytes(bytes) }) : undefined
+        }
         aria-valuemin={0}
         aria-valuemax={100}
       >
@@ -138,11 +155,15 @@ export function TransferList({
   const rates = useTransferMeter();
   const [selected, setSelected] = useState(new Set<string>());
   const [expanded, setExpanded] = useState(new Set<string>());
-  const chosen = useMemo(
-    () => files.filter((file) => selected.has(identity(file))),
-    [files, selected],
+  const selectable = useMemo(
+    () => files.filter((file) => file.uniqueId),
+    [files],
   );
-  const all = files.length > 0 && chosen.length === files.length;
+  const chosen = useMemo(
+    () => selectable.filter((file) => selected.has(identity(file))),
+    [selectable, selected],
+  );
+  const all = selectable.length > 0 && chosen.length === selectable.length;
   const list = useRef<HTMLDivElement>(null);
   const [margin, setMargin] = useState(0);
   useLayoutEffect(() => {
@@ -208,15 +229,14 @@ export function TransferList({
           <input
             type="checkbox"
             aria-label={t("Select loaded tasks")}
+            disabled={!selectable.length}
             checked={all}
             ref={(node) => {
               if (node) node.indeterminate = !!chosen.length && !all;
             }}
             onChange={() =>
               setSelected(
-                new Set(
-                  all ? [] : files.filter((f) => f.uniqueId).map(identity),
-                ),
+                new Set(all ? [] : selectable.map(identity)),
               )
             }
           />
@@ -253,6 +273,7 @@ export function TransferList({
           const file = files[row.index]!;
           const id = identity(file);
           const open = expanded.has(id);
+          const toggleDetails = () => setExpanded((prev) => toggle(prev, id));
           const live =
             file.downloadStatus === "downloading"
               ? rates.get(file.uniqueId)
@@ -316,6 +337,8 @@ export function TransferList({
                   bytes={bytes}
                   speed={live?.speed ?? 0}
                   bits={settings?.speedUnits === "bits"}
+                  expanded={open}
+                  onToggle={toggleDetails}
                 />
               </div>
               <div className="task-controls">
@@ -324,7 +347,7 @@ export function TransferList({
                   className="task-expand"
                   aria-label={t("Details for {name}", { name })}
                   aria-expanded={open}
-                  onClick={() => setExpanded((prev) => toggle(prev, id))}
+                  onClick={toggleDetails}
                 >
                   {open ? <ChevronDown /> : <ChevronRight />}
                 </button>
@@ -333,7 +356,8 @@ export function TransferList({
                 <div className="task-details">
                   <p className="font-medium text-foreground">{name}</p>
                   <p>
-                    {prettyBytes(bytes || 0)} / {prettyBytes(file.size || 0)} ·{" "}
+                    {prettyBytes(bytes || 0)} /{" "}
+                    {file.size > 0 ? prettyBytes(file.size) : t("Unknown total size")} ·{" "}
                     {t("Chat")} {file.chatId}
                   </p>
                   {path &&
