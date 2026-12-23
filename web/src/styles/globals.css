@@ -457,6 +457,16 @@ body.font-sans {
 .task-failure {
   color: hsl(var(--destructive));
 }
+.task-failure {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border-radius: 6px;
+}
+.task-failure:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
 .transfer-header,
 .task-row {
   display: grid;
@@ -663,8 +673,8 @@ body.font-sans {
   }
   .task-controls .task-action,
   .task-expand {
-    width: 36px;
-    min-height: 38px;
+    width: 44px;
+    min-height: 44px;
   }
   .task-controls .task-action:not([data-action="cancel"]) {
     border: none;
@@ -713,9 +723,6 @@ body.font-sans {
     padding: 0 8px;
     gap: 4px;
   }
-  .task-expand {
-    width: 34px;
-  }
   .task-details {
     grid-column: 1/-1;
     padding: 10px;
@@ -760,10 +767,6 @@ body.font-sans {
   }
   .connections a:first-child span:first-of-type {
     flex: none;
-  }
-  .task-controls .task-action,
-  .task-expand {
-    min-height: 42px;
   }
   .task-file .tgflow-cover {
     width: 40px;
